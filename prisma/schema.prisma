@@ -7,20 +7,43 @@ datasource db {
   // URL is managed via environment variables
 }
 
+enum Publication {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum SaleStatus {
+  DISPLAY
+  AVAILABLE
+  SOLD
+  NOT_FOR_SALE
+}
+
 model Artwork {
-  id          String   @id @default(uuid())
+  id          String      @id @default(uuid())
   title       String
   description String
   imageUrl    String
-  dimensions  String?        
-  category    String?        
-  isAvailable Boolean  @default(true)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  dimensions  String?
+  category    String?
+  isAvailable Boolean     @default(true) // Legacy commerce field only
+  publication Publication @default(DRAFT)
+  saleStatus  SaleStatus  @default(DISPLAY)
+  medium      String?
+  year        Int?
+  altText     String?
+  imageHash   String?     @unique
+  imageWidth  Int?
+  imageHeight Int?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
 
   // Relations
   variants   PrintVariant[]
   orderItems OrderItem[]
+
+  @@index([publication, createdAt, id])
 }
 
 model PrintVariant {
@@ -44,6 +67,8 @@ model Commission {
   status        String   @default("PENDING") // PENDING, ACCEPTED, DECLINED
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
+
+  @@index([email, createdAt])
 }
 
 model Order {
@@ -99,16 +124,16 @@ enum FulfillmentStatus {
 }
 
 model Address {
-  id          String   @id @default(cuid())
-  userId      String   // This will store the Supabase Auth user ID
-  fullName    String
-  street      String
-  city        String
-  state       String
-  postalCode  String
-  country     String   @default("India")
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id         String   @id @default(cuid())
+  userId     String // This will store the Supabase Auth user ID
+  fullName   String
+  street     String
+  city       String
+  state      String
+  postalCode String
+  country    String   @default("India")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
 
   @@index([userId])
 }

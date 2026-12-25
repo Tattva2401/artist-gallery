@@ -1,184 +1,58 @@
-# Tattva Art Studio 🏛️✨
+# Tattva Art Studio
 
-A bespoke, high-performance web platform and digital gallery for **Tattva Art Studio**, showcasing contemporary original masterpieces and museum-grade archival prints by artist **Kavita Rajput**.
+Kavita Brijesh Rajput’s portfolio and commission enquiries. The Next.js application uses Prisma with PostgreSQL, Supabase Auth and server-managed Supabase Storage. Webpack and the locally cached Inter and Playfair Display fonts keep production builds independent of Google Fonts.
 
-Engineered with **Next.js 16 (Turbopack)**, **Tailwind CSS v4**, **Prisma ORM**, and **Supabase (PostgreSQL)**, featuring zero-fee domestic UPI acquisition, client commission intake, dynamic inventory management, and role-guarded studio administration.
+## Version-control checkpoint
 
----
+The [changelog](CHANGELOG.md) and [roadmap](PROJECT_ROADMAP.md) document the pre-release studio checkpoint on `checkpoint/studio-showcase-2026-12-25`. Automatic Vercel Git deployment is disabled on that branch; it is not a production release. The original local artwork folder, local test state and credentials are deliberately excluded from Git. Keep separate backups of the originals and connected data.
 
-## 🎨 Architectural & Design Philosophy
+## Review locally
 
-- **Museum-Quality Aesthetic:** High-contrast palette built on Deep Obsidian (`#121110`), Sapphire Peacock (`#0B2545`), Rich Cream (`#FBF9F5`), and Antique Gold (`#C5A059`).
-- **Typography:** Custom Papyrus fantasy serif font stack (`font-['Papyrus',_fantasy,_serif]`) paired with modern clean sans-serif body typefaces.
-- **Zero Aspect Distortion:** Artworks are rendered uncropped with strict aspect preservation (`object-contain`) and full-bleed high-resolution lightbox views.
-- **Resilient React 19 / Next.js 16 Foundation:** Progressive hydration, async server action transitions, and optimistic UI updates without manual reloads.
+Use Node 22.14 or compatible and the lockfile in this directory. After a clean install, run `npx prisma generate` with a local placeholder `DIRECT_URL` if needed. The Prisma configuration reads this setting even when generating types.
 
----
+- `npm run intake` checks the originals in `mom's artworks/` against the SHA-256 manifest without changing them. There are 28 JPEGs representing 26 distinct files. The folder stays outside Git and deployment uploads.
+- `npm run preview` starts a disposable local gallery at `http://127.0.0.1:3187` on a computer that permits loopback listeners. It uses in-memory PostgreSQL, a local Auth and Storage simulation, and synthetic sign-in credentials printed in the terminal. Visit `/admin/login` in the same preview. Closing the process discards its edits. The preview uses the working captions and artist-confirmed sold status for the 26 matching images. New files are excluded until reviewed.
+- `npm run review` builds the application and generates static proofs in `.studio-local/review/` using the local originals, with no listening port. Open `gallery-1.html`, `gallery-2.html`, `gallery-3.html`, `detail.html`, `enquiry.html`, `list.html`, `edit.html` and `inbox.html` individually. These are layout proofs only. They contain copies of the artwork, stay local and have no active app session. Use the running preview to test interactions.
+- `npm test` runs the isolated Prisma and server-action checks, including both migration baselines, uploads, duplicate handling, authorisation, publishing, media visibility, enquiries and the complete intake when original photos are available. The tests substitute Auth and Storage and use in-process PostgreSQL. No configured remote database participates.
+- `npm run lint`, `npm run typecheck` and `npm run build` are the static and production checks. The build generates the Prisma client. It does not migrate or seed.
+- `npm run dev` and `npm start` target the configured backend. Keep those commands separate from preview work. Editing in a connected workspace affects its actual records.
 
-## ⚡ Tech Stack
+## Studio workflow
 
-| Layer | Technology | Purpose |
-| :--- | :--- | :--- |
-| **Framework** | [Next.js 16.2](https://nextjs.org/) | App Router, Server Components, Turbopack, and Next.js Proxy |
-| **UI & Styling** | [Tailwind CSS v4](https://tailwindcss.com/) | High-performance CSS engine with native `@theme` color tokens |
-| **Database & ORM** | [Prisma 7.8](https://www.prisma.io/) + [PostgreSQL](https://www.postgresql.org/) | Type-safe queries, relation mapping, and schema migrations |
-| **Auth & Storage** | [Supabase](https://supabase.com/) | SSR cookie sessions, user management, and artwork image bucket storage |
-| **Payments** | Dynamic UPI Protocol (`lib/upi.ts`) | Zero-fee direct payments via Google Pay, PhonePe, Paytm QR deep-links |
-| **Language** | [TypeScript 5](https://www.typescriptlang.org/) | End-to-end strict type safety across database, server, and client |
+1. Sign in at `/admin/login`. Open **Artworks** and choose **Add artwork** for one painting or **Import several** for a batch.
+2. Pick a JPEG, PNG or WebP of up to 12 MB and 40 megapixels. Review the image and supply a title. Add medium, dimensions with units, year, category, description and accessible image text when known. The studio keeps the original file. The server uploads a display image and a thumbnail to private storage.
+3. Batch intake saves private drafts, skips exact duplicate image bytes and allows retrying unfinished files. Matching files in `lib/studio/intake.json` get suggested descriptions, categories, working titles and their confirmed sold status. Other images start with the neutral **On display** status. Verify each title, especially any **Untitled** draft. A visually identical re-encoded file may have a different hash.
+4. Choose availability and visibility independently. **Published** appears in the gallery. **Draft** and **Archived** stay private on this site. **Sold out** keeps the painting on display. Save and use **View on site** to check it. An archived item can return to draft. Replaced files remain in private storage for recovery. There is no permanent-delete button.
+5. Open **Enquiries** to review form requests. Change the status or use the email link to reply. The form limits requests per email and suppresses identical submissions within 15 minutes. WhatsApp opens an editable draft addressed to Kavita. Chat messages stay in WhatsApp. The site does not send automatic email or copy those chats into the database.
 
----
+## Connected environment
 
-## 🌟 Core Features
+Keep secrets outside Git. The checked-in development tools never require a real service key to run isolated tests.
 
-### 1. Public Gallery & Discovery
-- **Dynamic Infinite Scroll:** Paginated lazy-loading (`GalleryGrid.tsx`) with Intersection Observer, calculating live minimum prices (`From ₹...`) dynamically from relational print variants.
-- **Full-Screen Lightbox:** High-resolution modal viewer with touch/click outside dismiss and background scroll locking.
-- **Graceful Fallbacks:** Museum-grade empty states and resilient error boundaries preventing page crashes during cold starts.
+| Setting | Use |
+| --- | --- |
+| `DATABASE_URL` and `DIRECT_URL` | Existing PostgreSQL runtime and Prisma migration connections |
+| `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Existing Supabase project and public authentication key |
+| `ADMIN_EMAIL` | Verified Supabase email allowed into the studio. A trusted `app_metadata.role` of `admin` also grants access. Customer-editable metadata never grants access. |
+| `SUPABASE_SERVICE_ROLE_KEY` | Server-only access to private artwork objects. Never expose this value to a browser or use a public prefix. |
+| `STUDIO_URL` | Optional absolute canonical URL for sharing, sitemap entries and WhatsApp references. Leave empty locally. |
 
-### 2. Single Artwork Showcase & Zero-Fee UPI Acquisition
-- **Variant Selector:** Interactive selection between original paintings and custom print dimensions (`8x10`, `16x20`, `24x36`).
-- **Legal Compliance Agreements:** Mandatory client acknowledgments (print-on-demand terms, non-resale/no-duplication agreement, and no-remake policies) logged directly to the order record.
-- **Direct UPI Checkout:** Integrated modal calculating invoice amount, registering `Order` & `OrderItem` records in PostgreSQL, and rendering an instant, zero-processing-fee UPI payment QR code.
+Create a **private** bucket named `studio-artworks` in the approved environment. Allow the generated WebP objects and confirm its size limit covers both derivatives. Review existing Storage policies for overly broad access. Browsers request `/media/[id]`, which checks publication or administrator access. Published pages only receive catalogue fields. Previously public legacy files in the old `artworks` bucket may still be accessible by their original URLs. Review those separately before promising privacy.
 
-### 3. Custom Commissions Intake
-- **Bespoke Request Form:** Direct communication channel for custom paintings, capturing desired dimensions, color palette, and concept details.
-- **Resilient Submissions:** Non-blocking Server Actions providing instant visual feedback upon dispatch without broken redirect traps.
+## Data review and release gates
 
-### 4. Collector Collection Room (`/account`)
-- **Authentication Flow:** Secure Supabase email/password login and account creation.
-- **Saved Address Book:** Server Action-backed shipping address management (`app/actions/address.ts`) with live state invalidation.
-- **Order Tracking:** Real-time visibility into personal acquisition history and certificate of authenticity (COA) fulfillment.
+The original migration and the previous Prisma schema diverged. The new migration handles the missing catalogue fields and a missing Commission table while keeping CommissionRequest and legacy commerce tables intact. It leaves old paintings as drafts with neutral availability. It enables row-level security on Artwork and Commission and revokes direct grants on these two tables from standard Supabase browser roles when present. The Prisma connection must have the necessary table access. Other consumers and pre-existing policies require review.
 
-### 5. Private Studio Administration (`/admin`)
-- **Protected Route Gating (`proxy.ts`):** Brick-wall proxy authorization restricting workspace access to authorized admin credentials.
-- **RPC Mutation Security (`lib/auth.ts`):** `verifyAdmin()` guards on all server action endpoints preventing unauthorized direct HTTP calls.
-- **Live Inventory Manager:** Add, edit, delete, and archive studio artworks.
-- **Dynamic Variant Builder:** Add and remove custom print sizes, pricing, and stock quotas with unawaited-transition protection.
-- **Commissions Inbox:** Review customer briefs and update status (`PENDING`, `ACCEPTED`, `DECLINED`) with real-time UI synchronization.
+1. Confirm the target with the owner. Run the read-only queries in `prisma/studio-preflight.sql` against an authorised copy. Review migration history, table owners, column types, policies, bucket settings, legacy dependencies and linked orders. Check whether other clients rely on the two tables. Avoid printing environment values or customer details.
+2. Take a restorable database backup and separate storage snapshot. Test restoration on an isolated project. Record the previous Git release and retain both original files and private derivatives.
+3. Compare the migration with the actual schema and existing grants. Test the migration on the copy, verify administrator access, and check anonymous denial. Preserve the branch history. Never reset or force-push a schema to reconcile migration drift. The disabled demo seed is intentionally unusable.
+4. Check the legacy gallery against the original collection before publishing. Unsplash samples are excluded from the gallery. Archive only confirmed samples through the admin UI. Titles alone are insufficient evidence. The prior seed referenced Midnight Serenade, Ethereal Bloom and Crimson Horizon. No automatic record or bucket cleanup is scheduled.
+5. Review a representative set, then the rest of the 26 paintings. Confirm captions with Kavita, check the public count and verify dimensions and sale labels. Review old private object versions and failed upload candidates against backups and current references before any deletion.
+6. Test mobile, tablet and desktop interactions, keyboard and screen-reader navigation, a slow connection, sign-in/out, storage failures and commission handling. Check the WhatsApp destination on a device without sending a message. Establish an enquiry retention policy and operational spam protection before launch.
+7. Obtain separate approval before any changes to the existing database, storage import, push or deployment. For rollback, suspend new writes, preserve any incoming enquiries and new files, return to the prior application version and restore tested snapshots or reconcile the additive changes on a copy. A Git rollback alone does not restore data, access grants or object versions.
 
----
+## Structure and ownership
 
-## 📂 Project Structure
+Public pages live under `app/(client)`. The protected studio lives in `app/admin/(dashboard)` with the login outside that layout. `lib/studio-content.ts` holds public identity, contact and artist copy. `lib/studio/` holds intake data, validation and image handling. `lib/legacy/` preserves disconnected commerce routines for reference. The new application exposes no checkout, price editor or customer registration workflow.
 
-```
-artist-gallery-shop/
-├── app/
-│   ├── (client)/                    # Public client routes
-│   │   ├── about/                   # Meet the Artist & Studio bio
-│   │   ├── account/                 # Collector's room & saved addresses
-│   │   ├── artwork/[id]/            # Artwork detail & UPI checkout flow
-│   │   ├── checkout/actions.ts      # Zero-fee UPI order creation
-│   │   ├── commissions/             # Custom artwork request form
-│   │   ├── login/ & signup/         # Supabase client authentication
-│   │   ├── layout.tsx               # Client header/footer wrapper
-│   │   └── page.tsx                 # Studio homepage & infinite gallery
-│   ├── actions/                     # Shared public server actions (gallery, address)
-│   ├── admin/                       # Protected studio administration
-│   │   ├── artworks/                # Inventory table & deletion
-│   │   ├── artworks/[id]/           # Detail editor & variant manager
-│   │   ├── artworks/new/            # Multi-variant artwork publisher
-│   │   ├── commissions/             # Commission request inbox
-│   │   ├── login/                   # Admin authentication portal
-│   │   ├── layout.tsx               # Responsive admin dashboard layout
-│   │   └── page.tsx                 # Real-time studio metrics
-│   ├── globals.css                  # Tailwind CSS v4 @theme design tokens
-│   └── layout.tsx                   # Global HTML root layout
-├── components/
-│   ├── Footer.tsx                   # Studio footer & contact links
-│   ├── GalleryGrid.tsx              # Infinite scroll grid & image lightbox
-│   ├── Navbar.tsx                   # Responsive luxury header & profile dropdown
-│   └── VariantEditor.tsx            # Live variant manager with async transitions
-├── lib/
-│   ├── auth.ts                      # Server-side admin verification guard
-│   ├── db.ts                        # Singleton Prisma client instance
-│   ├── supabase.ts                  # Supabase SSR server client helper
-│   └── upi.ts                       # Dynamic UPI string & QR code generator
-├── prisma/
-│   ├── schema.prisma                # PostgreSQL relational database schema
-│   └── seed.ts                      # Studio gallery seed script
-├── next.config.ts                   # Next.js image domain whitelist & compilation config
-└── proxy.ts                         # Next.js 16 route protection proxy
-```
-
----
-
-## 🗄️ Database Schema (`prisma/schema.prisma`)
-
-The database consists of 5 interconnected relational models:
-
-- **`Artwork`:** Master inventory record (Title, description, image URL, dimensions, category, availability).
-- **`PrintVariant`:** Print options tied via foreign key (`artworkId`) with cascade delete (Size, price, stock).
-- **`Commission`:** Custom art inquiries (Name, email, details, requested size, status: `PENDING` / `ACCEPTED` / `DECLINED`).
-- **`Order`:** Immutable acquisition snapshots (Customer info, total amount, `PaymentStatus`, `FulfillmentStatus`, legal compliance timestamps).
-- **`OrderItem`:** Line items connecting orders to artworks and variant sizes.
-- **`Address`:** Collector shipping address book indexed by Supabase `userId`.
-
----
-
-## 🛠️ Environment Configuration
-
-Create a `.env.local` file in the root directory:
-
-```env
-# Supabase PostgreSQL Connection Strings
-DATABASE_URL="postgresql://postgres:[PASSWORD]@[HOST]:6543/postgres?pgbouncer=true"
-DIRECT_URL="postgresql://postgres:[PASSWORD]@[HOST]:5432/postgres"
-
-# Supabase Client Authentication & Storage
-NEXT_PUBLIC_SUPABASE_URL="https://your-project.supabase.co"
-NEXT_PUBLIC_SUPABASE_ANON_KEY="your-anon-key"
-
-# Studio Domestic Payments (UPI)
-NEXT_PUBLIC_STUDIO_UPI_ID="yourname@upi"
-
-# Studio Administration (Optional, grants sole admin privileges)
-ADMIN_EMAIL="kavita@studio.com"
-```
-
----
-
-## 🚀 Getting Started
-
-### 1. Install Dependencies
-```bash
-npm install
-```
-
-### 2. Generate Prisma Client & Run Migrations
-```bash
-npx prisma generate
-npx prisma db push
-```
-
-### 3. Seed Studio Inventory (Optional)
-```bash
-npx prisma db seed
-```
-
-### 4. Launch Development Server
-```bash
-npm run dev
-```
-Open [http://localhost:3000](http://localhost:3000) to view the gallery.
-
-### 5. Production Build
-```bash
-npm run build
-npm run start
-```
-
----
-
-## 🛡️ Security & Performance Highlights
-
-- **Route & Action Protection:** Next.js 16 Proxy intercepts unauthenticated access to `/admin/*`, and `verifyAdmin()` blocks direct RPC manipulation.
-- **Cache Invalidation:** Target `revalidatePath` calls invalidate `/`, `/artwork/[id]`, `/admin/artworks`, and `/admin/commissions` synchronously upon any database write.
-- **Image Optimization:** Remote patterns configured for Supabase Storage and studio Unsplash photography with zero layout shift (`priority` on hero & lightbox views).
-- **Mobile Responsive:** Breakpoint audits across phones, tablets, and wide screens with horizontal table overflow controls and responsive sidebar collapsing.
-
----
-
-## 📜 License & Copyright
-
-© 2026 **Tattva Art Studio**. Artworks and concepts by **Kavita Rajput**. All Rights Reserved.  
-Unauthorized reproduction, distribution, or commercial duplication of any artwork is strictly prohibited.
+Artworks © Kavita Brijesh Rajput, Tattva Art Studio. All rights reserved. See `app/fonts/OFL.txt` for font credits and licence terms.

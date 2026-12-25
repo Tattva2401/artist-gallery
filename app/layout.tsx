@@ -1,25 +1,20 @@
 import type { Metadata } from "next";
-import { Inter, Playfair_Display } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
+import { studio } from "@/lib/studio-content";
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
-const playfair = Playfair_Display({ subsets: ["latin"], variable: "--font-playfair" });
+const inter = localFont({ src: "./fonts/inter-latin.woff2", weight: "100 900", variable: "--font-inter" });
+const playfair = localFont({ src: "./fonts/playfair-latin.woff2", weight: "400 900", variable: "--font-playfair" });
 
 export const metadata: Metadata = {
-  title: "Tattva Art Studio | Fine Art & Contemporary Paintings",
-  description: "Original artworks and fine art prints by Kavita Rajput.",
+  title: studio.name + " | Paintings by " + studio.artistName,
+  description: studio.galleryIntro,
+  ...(process.env.STUDIO_URL && {
+    metadataBase: new URL(process.env.STUDIO_URL),
+    openGraph: { siteName: studio.name, description: studio.galleryIntro, images: [studio.logoSrc] },
+  }),
 };
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
-  return (
-    <html lang="en">
-      <body className={`${inter.variable} ${playfair.variable} antialiased min-h-screen flex flex-col`}>
-        {children}
-      </body>
-    </html>
-  );
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return <html lang="en-IN"><body className={inter.variable + " " + playfair.variable}>{children}</body></html>;
 }

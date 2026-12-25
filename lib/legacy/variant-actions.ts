@@ -1,6 +1,5 @@
-"use server";
-
-import prisma from "@/lib/db"; 
+// Retained for the original shop. No public routes or server actions import this module.
+import prisma from "@/lib/db";
 import { revalidatePath } from "next/cache";
 import { verifyAdmin } from "@/lib/auth";
 

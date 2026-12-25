@@ -1,24 +1,42 @@
-import prisma from "@/lib/db";
+import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
-import ArtworkClient from "./ArtworkClient";
+import { ArrowLeft, ArrowUpRight } from "lucide-react";
+import { findPublished } from "@/app/actions/gallery";
+import { saleLabels } from "@/lib/studio/rules";
+import { studio } from "@/lib/studio-content";
+import ArtworkImage from "@/components/ArtworkImage";
+import ChatLink from "@/components/ChatLink";
 
-// 1. Update the type definition to expect a Promise
-export default async function ArtworkPage({ params }: { params: Promise<{ id: string }> }) {
-  // 2. Await the params to properly extract the ID
-  const { id } = await params;
+type Props = { params: Promise<{ id: string }> };
 
-  const artwork = await prisma.artwork.findUnique({
-    where: { id },
-    include: { variants: true },
-  });
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const art = await findPublished((await params).id);
+  if (!art) return { title: "Painting unavailable" };
+  const title = art.title + " | " + studio.artistName;
+  const description = art.description.slice(0, 180) || art.altText || studio.galleryIntro;
+  return { title, description, ...(process.env.STUDIO_URL && {
+    openGraph: { title, description, images: ["/media/" + art.id] },
+  }) };
+}
 
-  if (!artwork) {
-    notFound();
-  }
-
-  return (
-    <div className="max-w-7xl mx-auto px-6 py-12 md:py-16">
-      <ArtworkClient artwork={artwork} />
+export default async function ArtworkPage({ params }: Props) {
+  const art = await findPublished((await params).id);
+  if (!art) notFound();
+  const details = [["Medium", art.medium], ["Dimensions", art.dimensions], ["Year", art.year], ["Collection", art.category]];
+  return <article className="wrap detail">
+    <Link className="text-link" href="/"><ArrowLeft size={16}/> Gallery</Link>
+    <div className="detail-layout">
+      <ArtworkImage art={art} full eager/>
+      <section>
+        <span className={"sale status-" + art.saleStatus}>{saleLabels[art.saleStatus]}</span>
+        <h1>{art.title}</h1>
+        <Link href="/about">{studio.artistName}</Link>
+        {art.description && <p className="story">{art.description}</p>}
+        <dl>{details.map(([key, val]) => val ? <div key={key}><dt>{key}</dt><dd>{val}</dd></div> : null)}</dl>
+        <Link className="primary" href={"/commissions?artwork=" + encodeURIComponent(art.id)}>Request a commission <ArrowUpRight size={17}/></Link>
+        <ChatLink art={art}/>
+      </section>
     </div>
-  );
+  </article>;
 }

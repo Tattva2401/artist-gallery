@@ -1,5 +1,4 @@
-"use server";
-
+// Retained for the original shop. No public routes or server actions import this module.
 import prisma from "@/lib/db";
 import { generateUPIQRCode } from "@/lib/upi";
 
@@ -27,7 +26,7 @@ export async function processCheckout(formData: {
         agreedToTerms: formData.agreedToTerms,
         agreedToNonCopy: formData.agreedToNonCopy,
         agreedToNoRemake: formData.agreedToNoRemake,
-        
+
         // Create the connected OrderItem at the exact same time
         items: {
           create: {
@@ -56,4 +55,4 @@ export async function processCheckout(formData: {
       error: "Unable to process order. Please check your connection and try again."
     };
   }
-}   
+}

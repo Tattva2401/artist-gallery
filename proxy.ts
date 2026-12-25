@@ -1,52 +1,31 @@
-import { NextResponse, type NextRequest } from 'next/server'
-import { createServerClient } from '@supabase/ssr'
+import { NextResponse, type NextRequest } from "next/server";
+import { createServerClient } from "@supabase/ssr";
+import { canAdmin } from "@/lib/studio/rules";
 
 export default async function proxy(request: NextRequest) {
-  let supabaseResponse = NextResponse.next({ request })
-
+  if (request.nextUrl.pathname === "/admin/login") return NextResponse.next();
+  let response = NextResponse.next({ request });
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
       cookies: {
-        getAll() {
-          return request.cookies.getAll()
-        },
-        setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value))
-          supabaseResponse = NextResponse.next({ request })
-          cookiesToSet.forEach(({ name, value, options }) =>
-            supabaseResponse.cookies.set(name, value, options)
-          )
+        getAll: () => request.cookies.getAll(),
+        setAll(values) {
+          values.forEach(({ name, value }) => request.cookies.set(name, value));
+          response = NextResponse.next({ request });
+          values.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
         },
       },
-    }
-  )
-
-  // Securely fetch the user's session from the cookies
-  const { data: { user } } = await supabase.auth.getUser()
-
-  // THE BRICK WALL: Protect all /admin routes except the login page itself
-  if (request.nextUrl.pathname.startsWith('/admin') && !request.nextUrl.pathname.startsWith('/admin/login')) {
-    const adminEmail = process.env.ADMIN_EMAIL
-    const isAdmin = user && (
-      (adminEmail && user.email === adminEmail) || 
-      user.user_metadata?.role === 'admin' ||
-      user.app_metadata?.role === 'admin' ||
-      (!adminEmail && user) // Safe fallback during initial setup if ADMIN_EMAIL is not yet set
-    )
-
-    if (!isAdmin) {
-      const url = request.nextUrl.clone()
-      url.pathname = '/admin/login'
-      return NextResponse.redirect(url)
-    }
+    },
+  );
+  const { data: { user }, error } = await supabase.auth.getUser();
+  if (error || !canAdmin(user, process.env.ADMIN_EMAIL)) {
+    const denied = NextResponse.redirect(new URL("/admin/login", request.url), 303);
+    response.cookies.getAll().forEach(cookie => denied.cookies.set(cookie));
+    return denied;
   }
-
-  return supabaseResponse
+  return response;
 }
 
-export const config = {
-  // Ensure the middleware runs on all routes except static Next.js assets
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)'],
-}
+export const config = { matcher: ["/admin/:path*"] };

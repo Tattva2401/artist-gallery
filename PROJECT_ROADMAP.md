@@ -1,14 +1,18 @@
 # Tattva Art Studio — Project Roadmap
 
 **Baseline:** 25 December 2026
-**Status:** Implemented and tested locally. Connected staging, visual QA and artist review remain open.
+**Status** — Phase 8 implementation checkpoint, 26 December 2026. Public and signed-in browser journeys and isolated tests passed. The final rerun passed. Verification remains partial for cold performance, real devices and baseline evidence.
 **Product owner:** Kavita Brijesh Rajput (artist); Tattva Rajput (studio website administrator)
+
+**Next session** — Start with the [release-readiness plan](RELEASE_PLAN.md) and finish the outstanding [Phase 8](PHASE_8.md) checks. The work descends from checkpoint `7374f67`. Architecture and operational readiness come before domain purchase. The checklist below records the earlier phases.
 
 This is a living implementation plan. Record each new requirement, decision, and completed phase here. Do not treat suggestions marked proposed as approved.
 
 ## 1. Product direction
 
 Tattva Art Studio showcases Kavita’s paintings and accepts commission enquiries.
+
+Kavita's creative brief, as relayed by Tattva: “unique, artistic vibes, should not be boring, should not look ai generated, should have class and panache, should look like an expensive artist's website gallery.” [Phase 8, section 2](PHASE_8.md#artists-own-creative-brief) translates this into public-page design and review criteria.
 
 - Showcase Kavita's real paintings, artistic journey, and past work in a curated gallery.
 - Preserve the portfolio even after a painting has been sold. Show a discreet under-image "Sold out" label for confirmed sold pieces. For artwork whose sale status is unconfirmed or which is displayed but not for sale, use an accurate neutral status rather than claiming a sale.
@@ -35,7 +39,7 @@ The following baseline describes the code when the eight editorial files were tr
 | Branding | Existing cream, navy and antique-gold design tokens; editorial serif | New local PNG assets `public/logo_final.png` and `public/art.png` are present. Shared brand content still references `/logo.jpeg`. Confirm which new asset is the canonical logo and derive appropriately sized web assets without modifying originals. |
 | Admin catalogue | Upload-to-Supabase, create/edit/delete, availability checkbox, variants | New form requires price/size/stock and always creates an available artwork. Edit form cannot replace the image. Add simple artwork publishing, preview, searchable/manageable status, safe archive/hide and error handling. |
 | Catalogue data | Artwork fields: title, description, imageUrl, dimensions, category, isAvailable | Availability alone cannot distinguish a confirmed sale from a hidden draft or exhibition-only piece. Keep publication visibility separate from genuine sale status; consider additive fields only after agreeing the model. |
-| Commissions | Public form writes Commission records; admin can update Pending/Accepted/Declined | Add WhatsApp option, form-side and server-side validation, anti-spam, robust feedback, and a practical inbox workflow. WhatsApp-originated leads will not automatically appear in the inbox unless explicitly integrated or manually logged. |
+| Commissions | Public form writes Commission records; admin can update Pending/Accepted/Declined | Add WhatsApp option, form-side and server-side validation, anti-spam, robust feedback, and a practical inbox workflow. WhatsApp conversations remain in WhatsApp by owner decision. The studio inbox handles website-form enquiries only. |
 | Authorization | Supabase auth and admin server-action checks | Admin guard has permissive fallback when ADMIN_EMAIL is absent and considers user metadata. Make it fail closed; require trusted authorization, verify action and storage access, and test non-admin denial. |
 | Data safety | Existing Prisma seed script and delete action | Seed deletes all order items, orders, variants and artwork before inserting sample paintings. Never run it against valuable data. Existing delete fallback sets isAvailable=false (not a true hide/archive), so sold works and archived works would be conflated. |
 | Engineering | TypeScript and ESLint scripts; Next image configuration | Type checking is configured to be ignored during Next builds; remove that bypass once checks are consistently passing. Add repeatable QA, robust errors, and performance checks. |
@@ -149,8 +153,9 @@ The following baseline describes the code when the eight editorial files were tr
 
 - Tattva selected the circular emblem from `public/logo_final.png` and confirmed the public WhatsApp contact in `lib/studio-content.ts`. The web emblem and favicon are derivatives. The source files are unchanged.
 - All 26 supplied works are sold. Each SHA-256 match carries this status. The proposed titles, categories and image descriptions in `lib/studio/intake.json` are for artist review. The file-to-hash mapping is in `tests/intake-manifest.json`.
-- Public gallery pages show 12 paintings at a time with category and text filters. The local preview uses a suggested opening selection. A connected gallery uses creation order with a stable ID tie-breaker.
-- The website stores form enquiries. WhatsApp opens a message draft. Notifications beyond the inbox and a retention period are undecided.
+- Public gallery pages show 12 paintings at a time with category and text filters. Both gallery environments use the same server-side lead selection for the unfiltered opening. The remaining works use creation order with a stable ID tie-breaker.
+- The website stores form enquiries only. WhatsApp opens a message draft, and all subsequent conversations are managed in WhatsApp. Tattva confirmed on 26 December 2026 that WhatsApp logging, mirroring and inbox integration are out of scope. Notifications for website-form enquiries and a retention period are undecided.
+- Kavita appreciated the updated visual direction during her local review. Tattva identified `tattva-art-studio.in` as a proposed custom domain. Tattva deferred domain purchase until the website architecture and workflows have been validated. Registration, hosting-plan review, DNS configuration and release remain subject to owner decisions and separate approval. Attach the domain only when the intended production deployment and database are ready; update the public HTTPS origin and verify sharing, sitemap and auth settings at release.
 - The prior seed was disabled. The new migration enables row-level security and revokes direct browser-role grants on Artwork and Commission. Test existing consumers and the Prisma role on a staging copy before any connected migration.
 - The previous migration and ORM disagree on legacy commerce tables. The catalogue upgrade preserves those tables and leaves old artwork records private until reviewed. The README covers backups, configuration, file recovery and release steps.
 
@@ -159,14 +164,31 @@ The following baseline describes the code when the eight editorial files were tr
 - [x] TypeScript, ESLint, Prisma validation and the production Webpack build passed. The alternative Turbopack build stalled in the restricted environment.
 - [x] Eleven checks passed, including tests of both starting schemas, untrusted users, duplicate submissions, failed uploads and a simulated database rejection. The tests used PostgreSQL in memory with local Auth and Storage substitutes.
 - [x] The test gallery returned 26 distinct sold works on three pages. First three preview thumbnails totalled 539 KiB. Offline HTML proofs are generated by `npm run review` under `.studio-local/review/`.
-- [x] Rechecked the original environment, logo and painting files by checksum. Git HEAD remained at `17c88d9`. No commits, uploads, remote database operations or deployments were made.
-- [ ] Check visual layout and interactive behaviour in a browser. The workspace denied listening on a local port and browser access to local files. Static render tests do not establish visual correctness.
+- [x] At the original implementation review, rechecked the environment, logo and painting files by checksum. HEAD was then `17c88d9`. The subsequent checkpoint is recorded in section 6.
+- [ ] Complete physical device and screen-reader checks. Chrome preference emulation passed. Signed-in Chrome passed locally. Check for a running preview before starting another.
 - [ ] Verify the private bucket, service key, administrator identity, public URL, Supabase rules and backup on an authorised target. See `prisma/studio-preflight.sql` and the release checklist in the README.
 - [ ] Obtain artist approval of working captions. Verify actual placeholder rows and linked orders, import the real collection and confirm published counts in the connected environment.
 - [ ] Obtain separate authorisation for release. Nothing has been deployed.
 
 ## 6. Version-control checkpoint — 25 December 2026
 
-- The owner authorised a Git save point only. Branch: `checkpoint/studio-showcase-2026-12-25`, based on `17c88d9`. See [CHANGELOG.md](CHANGELOG.md) for the checkpoint scope and remaining release gates.
+- The owner authorised a Git save point only. Commit `7374f67` on `checkpoint/studio-showcase-2026-12-25` is based on `17c88d9`. Tattva reported completing the push. See [CHANGELOG.md](CHANGELOG.md) for the checkpoint scope and remaining release gates.
 - Preserve `main` and history; do not deploy, apply the migration, import actual records or change environment values. The branch-specific Vercel guard prevents automatic Git deployment of the checkpoint.
 - Supabase remains the existing database, auth and storage provider. If its PostgreSQL service becomes unsuitable, Neon can be considered as a database-only replacement using Prisma's pooled runtime and direct migration connections, with backups and isolated validation first. Auth and storage migration would be separate work. No provider migration has been authorised.
+
+## 7. Phase 8 local work — 26 December 2026
+
+- [x] Compared two openings at phone and laptop sizes. Chose *Cranes in Moonlight* as the working lead. Integrated the emblem’s circular linework, Kavita’s words, a responsive exhibition layout and a quiet closing pair. All 26 confirmed sold works remain reachable.
+- [x] Added keyboard and pointer viewing across filtered pages, optional zoom, return to the selected painting, accessible gallery controls, artist and enquiry pages, motion preferences and a studio sharing card.
+- [x] Added reference recovery, repeat-submission protection, bounded catalogue and inbox pages, category suggestions, clearer draft and replacement feedback, and separate batch outcomes. No schema or service change.
+- [x] Verified the public Chrome journey at phone and laptop sizes, the three gallery pages, admin and inbox behaviour in disposable tests and the production build. See [the test record](PHASE_8_QA.md) for the exact coverage.
+- [x] Reran checks after the caption, focus and image priority fixes. All 23 tests, the build and the separate gallery proof passed.
+- [ ] Repeat the Slow 4G test on an isolated production build and check physical touch, the soft keyboard and screen-reader navigation. See [the local checklist](PHASE_8.md) for the baseline evidence gap. Section 8 stays on hold.
+
+
+## 8. Main source checkpoint and next phase — 26 December 2026
+
+- Tattva authorised committing the current Phase 8 website and advancing GitHub `main` without rewriting history. This authorisation covers the source snapshot and plans only; it does not cover live deployment, connected data or storage changes, or purchasing and connecting a domain.
+- To preserve the release boundary, `vercel.json` disables automatic Git deployments from both `main` and the existing checkpoint branch. Only re-enable the production branch after separate release approval.
+- The proposed custom domain is deferred. Finish production-like local checks, confirm the hosting and database architecture, and rehearse migration and operations on an authorised isolated target first.
+- Follow [RELEASE_PLAN.md](RELEASE_PLAN.md) for the next milestones, evidence and approval gates. The original paintings, private configuration, local proofs and database history stay outside any new source upload.

@@ -10,7 +10,10 @@ export default function VisibilityButton({ art }: { art: { id: string; updatedAt
   const label = archive ? "Archive" : art.publication === "PUBLISHED" ? "Unpublish" : "Restore draft";
   return <>
     <button className="muted-btn" disabled={pending} onClick={async () => {
-      if (!confirm(label + " this painting? It will be private and can be published again.")) return;
+      const question = art.publication === "ARCHIVED"
+        ? "Restore this painting as a draft?"
+        : label + " this painting?";
+      if (!confirm(question + " It will be private and can be published again.")) return;
       setPending(true);
       const form = new FormData();
       form.set("id", art.id);

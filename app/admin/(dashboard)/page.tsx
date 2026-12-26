@@ -1,10 +1,11 @@
 import Link from "next/link";
 import prisma from "@/lib/db";
 import { verifyAdmin } from "@/lib/auth";
-import { published } from "@/app/actions/gallery";
+import { publicFilter } from "@/app/actions/gallery";
 
 export default async function Dashboard() {
   await verifyAdmin();
+  const published = await publicFilter();
   const [live, sold, drafts, pending] = await Promise.all([
     prisma.artwork.count({ where: published }),
     prisma.artwork.count({ where: { ...published, saleStatus: "SOLD" } }),

@@ -1,5 +1,17 @@
 # Changelog
 
+## Phase 8 — 2026-12-26 (pre-release checkpoint)
+
+- Opened the gallery with Kavita’s name and a full painting, followed by a responsive collection, personal introduction and commission invitation. Added restrained motion, reduced-motion styles and a studio sharing card.
+- Linked large views across gallery pages and filters. Added zoom, keyboard navigation, image retry and return to the selected painting. Kept direct artwork URLs shareable.
+- Added an explicit recovery path for unavailable enquiry references and transactional handling for duplicates and limits. Added stable pagination, clearer editor feedback and separate batch outcomes in the studio.
+- Aligned preview and upload image processing. Reduced newly generated thumbnail sizes. Added isolated regressions for the gallery, sharing, uploads, status changes, recovery and enquiries.
+- Improved field contrast and admin touch targets. Kept keyboard focus in the viewer at collection boundaries and restored the originating painting after screen rotation.
+- Fixed metadata-only saves, early editor interaction, mobile filter clipping, retry focus and return from the collection to the opening.
+- Stabilised narrow captions during font loading, lowered offscreen image priority and restored focus after interrupted or successful enquiries. All 23 tests and the offline proof passed. Slow 4G loading remains above target in development.
+- Prepared the authorised main-branch source checkpoint with automatic Vercel Git deployment disabled on main. Documented the deferred domain purchase and architecture-first release plan.
+- [Local QA](PHASE_8_QA.md) records the Chrome results and signed-in lifecycle, final rerun and remaining device checks. The database, original files, environment, dependency versions and Git history remain unchanged.
+
 ## Studio showcase checkpoint — 2026-12-25 (pre-release)
 
 Checkpoint branch: `checkpoint/studio-showcase-2026-12-25`. Baseline: `17c88d9`. This is a development save point, not a production release or an applied database migration.

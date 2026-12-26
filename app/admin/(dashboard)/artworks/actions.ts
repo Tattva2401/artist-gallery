@@ -5,10 +5,11 @@ import prisma from "@/lib/db";
 import { verifyAdmin } from "@/lib/auth";
 import { artworkInput, ValidationError, hasKey, visibilityLabels } from "@/lib/studio/rules";
 import { prepareImage, uploadImage, isManagedKey, legacySource } from "@/lib/studio/images";
+import { categoryNames } from "@/app/actions/gallery";
 import manifest from "@/lib/studio/intake.json";
 
 function refresh(id: string) {
-  for (const path of ["/", "/artwork/" + id, "/admin", "/admin/artworks", "/admin/artworks/" + id]) {
+  for (const path of ["/", "/about", "/commissions", "/sitemap.xml", "/artwork/" + id, "/admin", "/admin/artworks", "/admin/artworks/" + id]) {
     revalidatePath(path);
   }
 }
@@ -25,6 +26,7 @@ export async function saveArtwork(form: FormData, batch = false) {
     if (id && (!previous || previous.updatedAt.toISOString() !== form.get("version"))) throw conflict();
 
     const file = form.get("image");
+    if (file instanceof File && file.name && !file.size) throw new ValidationError("This image is empty.");
     const image = file instanceof File && file.size > 0 ? await prepareImage(file) : null;
     if (!previous && !image) throw new ValidationError("Choose an image first.");
     if (batch && image) {
@@ -36,16 +38,21 @@ export async function saveArtwork(form: FormData, batch = false) {
       form.set("altText", row?.altText || "");
     }
     const fields = artworkInput(form);
+    if (fields.category) {
+      const name = fields.category.replace(/\s+/g, " ");
+      const existing = (await categoryNames()).find(value => value.trim().replace(/\s+/g, " ").toLowerCase() === name.toLowerCase());
+      fields.category = existing ?? name;
+    }
     if (image) {
       const existing = await prisma.artwork.findUnique({ where: { imageHash: image.fields.imageHash }, select: { id: true, title: true } });
       if (existing && existing.id !== id) return { duplicate: existing.id, error: "Already in the catalogue as “" + existing.title + "”." };
     }
-    if (!image && previous && fields.publication === "PUBLISHED" &&
+    const replacement = image && image.fields.imageHash !== previous?.imageHash ? image : null;
+    if (!replacement && previous && fields.publication === "PUBLISHED" &&
         !isManagedKey(previous.imageUrl) && !legacySource(previous.imageUrl)) {
       throw new ValidationError("Replace this sample or unsupported image before publishing.");
     }
 
-    const replacement = image && image.fields.imageHash !== previous?.imageHash ? image : null;
     const rollback = replacement ? await uploadImage(replacement) : null;
     let saved;
     try {

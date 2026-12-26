@@ -12,14 +12,14 @@ export function storage() {
 }
 
 export function isManagedKey(key: string) {
-  return /^[a-f0-9-]{36}$/.test(key);
+  return /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(key);
 }
 
 export function legacySource(value: string) {
   try {
     const url = new URL(value);
     const base = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL!);
-    if (url.origin === base.origin && url.pathname.startsWith("/storage/v1/object/public/artworks/")) {
+    if (!url.username && !url.password && url.origin === base.origin && url.pathname.startsWith("/storage/v1/object/public/artworks/")) {
       return url.href;
     }
   } catch { /* Unrecognized legacy location. */ }
@@ -43,7 +43,7 @@ export async function prepareImage(file: File) {
     }).webp({ quality: 92 }).toBuffer({ resolveWithObject: true });
     const thumbnail = await sharp(bytes).rotate().resize(800, 960, {
       fit: "inside", withoutEnlargement: true,
-    }).webp({ quality: 86 }).toBuffer();
+    }).webp({ quality: 82 }).toBuffer();
     return {
       fields: { imageUrl: randomUUID(), imageWidth: info.width, imageHeight: info.height, imageHash },
       data, thumbnail,

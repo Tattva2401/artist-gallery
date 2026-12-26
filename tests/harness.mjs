@@ -29,6 +29,7 @@ export async function studioHarness() {
       return Response.json({Key:path});
     }
     if (req.method === "DELETE") {
+      if (state.failCleanup) return Response.json({ message: "Cleanup unavailable" }, {status: 400});
       for (const file of (await req.json()).prefixes) files.delete(file);
       return Response.json([]);
     }

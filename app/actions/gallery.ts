@@ -1,6 +1,8 @@
+import { galleryPageSize as size } from "@/lib/studio/navigation";
 import { cache } from "react";
 import type { Prisma } from "@prisma/client";
 import prisma from "@/lib/db";
+import { legacySource, isManagedKey } from "@/lib/studio/images";
 
 const card = {
   id: true, title: true, category: true, medium: true, year: true, altText: true,
@@ -8,33 +10,60 @@ const card = {
 } satisfies Prisma.ArtworkSelect;
 
 export type Painting = Prisma.ArtworkGetPayload<{ select: typeof card }>;
-export const published = { publication: "PUBLISHED", NOT: { imageUrl: { startsWith: "https://images.unsplash.com/" } } } satisfies Prisma.ArtworkWhereInput;
+const newest = [{ createdAt: "desc" }, { id: "desc" }] satisfies Prisma.ArtworkOrderByWithRelationInput[];
+const leadHash = "bbf5adfa94a65c1bf8c010ecf1c984a3b2ddc1720c8e85b5e5b6204c1644f640";
 
-export const findPublished = cache((id: string) => prisma.artwork.findFirst({
-  where: { ...published, id }, select: { ...card, dimensions: true, description: true },
-}));
+export function supportedSource(url: string) {
+  return isManagedKey(url) || Boolean(legacySource(url));
+}
 
-export async function gallery(query: string, category: string, page: number) {
+// Only legacy/unsupported rows need URL parsing. Keep normal pagination and counts in PostgreSQL.
+export const publicFilter = cache(async (): Promise<Prisma.ArtworkWhereInput> => {
+  const exceptions = await prisma.$queryRaw<{id: string; imageUrl: string}[]>`
+    SELECT id, "imageUrl" FROM "Artwork" WHERE publication = 'PUBLISHED'
+    AND "imageUrl" !~ '^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$'`;
+  const excluded = exceptions.filter(row => !supportedSource(row.imageUrl)).map(row => row.id);
+  return { publication: "PUBLISHED", ...(excluded.length && { id: { notIn: excluded } }) };
+});
+
+export const findPublished = cache(async (id: string) => {
+  if (!id || id.length > 127 || id.includes("\0")) return null;
+  const row = await prisma.artwork.findFirst({
+    where: { publication: "PUBLISHED", id }, select: { ...card, dimensions: true, description: true, imageUrl: true },
+  });
+  if (!row) return null;
+  const { imageUrl, ...painting } = row;
+  return supportedSource(imageUrl) ? painting : null;
+});
+
+export async function categoryNames(where: Prisma.ArtworkWhereInput = {}) {
+  const rows = await prisma.artwork.groupBy({
+    by: ["category"], where: { ...where, category: { not: null } }, orderBy: { category: "asc" },
+  });
+  return rows.flatMap(row => row.category ? [row.category] : []);
+}
+
+export async function gallery(query: string, requested: string, page: number) {
+  const published = await publicFilter();
+  const categories = await categoryNames(published);
+  const category = categories.includes(requested) ? requested : categories.find(name => name.toLowerCase() === requested.toLowerCase()) ?? "";
   const where: Prisma.ArtworkWhereInput = {
-    ...published,
-    ...(category && { category }),
+    ...published, ...(category && { category }),
     ...(query && { OR: ["title", "category", "medium", "altText"].map(field => ({
       [field]: { contains: query.replace(/[\\_%]/g, "\\$&"), mode: "insensitive" },
     })) }),
   };
-  const size = 12;
-  const [total, categories] = await Promise.all([
+  const [total, preferred] = await Promise.all([
     prisma.artwork.count({ where }),
-    prisma.artwork.findMany({
-      where: { ...published, category: { not: null } }, select: { category: true },
-      distinct: ["category"], orderBy: { category: "asc" },
-    }),
+    query || category ? null : prisma.artwork.findFirst({ where: { ...published, imageHash: leadHash }, select: card }),
   ]);
   const pages = Math.max(1, Math.ceil(total / size));
-  const current = Math.min(pages, page);
+  const current = Number.isSafeInteger(page) ? Math.min(pages, Math.max(1, page)) : 1;
   const works = await prisma.artwork.findMany({
-    where, select: card, take: size, skip: (current - 1) * size,
-    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    where: preferred ? { AND: [where, { id: { not: preferred.id } }] } : where,
+    select: card, take: preferred && current === 1 ? size - 1 : size,
+    skip: Math.max(0, (current - 1) * size - Number(Boolean(preferred))), orderBy: newest,
   });
-  return { works, total, pages, current, categories: categories.flatMap(c => c.category ? [c.category] : []) };
+  if (preferred && current === 1) works.unshift(preferred);
+  return { works, total, pages, current, categories, category };
 }

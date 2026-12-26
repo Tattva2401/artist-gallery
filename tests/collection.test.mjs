@@ -16,10 +16,13 @@ async function snapshot(name, html, images) {
     if (font.endsWith(".woff2")) css = css.replaceAll("/_next/static/media/"+font,
       "data:font/woff2;base64," + (await readFile(".next/static/media/"+font)).toString("base64"));
   }
-  const about = await readFile(".next/server/app/about.html","utf8");
-  const classes = about.match(/<body class="([^"]+)"/)[1];
-  const body = html.replace(/src="\/media\/([^?"]+)\?[^"]+"/g, (_, id) =>
-    'src="data:image/webp;base64,' + images.get(id)?.toString("base64") + '"')
+  const shell = await readFile(".next/server/app/_not-found.html","utf8");
+  const classes = shell.match(/<body class="([^"]+)"/)[1];
+  const body = html.replace(/(src|href)="\/media\/([^?"]+)\?([^"]+)"/g, (_, attr, id, query) => {
+    const bytes = images.get(query.includes("thumb=1") ? id : id + ":full");
+    assert.ok(bytes, "Missing proof image " + id);
+    return attr + '="data:image/webp;base64,' + bytes.toString("base64") + '"';
+  })
     .replaceAll("/studio-emblem.webp","data:image/webp;base64," + (await readFile("public/studio-emblem.webp")).toString("base64"));
   const doc = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${css}</style><body class="${classes}">${body}</body></html>`;
   await writeFile(join(dir, name+".html"), doc);
@@ -74,12 +77,19 @@ test("the complete intake can be reviewed, published, filtered, paged and render
     assert.equal((await saveArtwork(data)).id,draft.id);
   }
   assert.equal((await gallery("","Nature",1)).total,5);
+  // Promote from the last page even after the working title changes.
+  const lead = drafts.find(row => row.title === "Cranes in Moonlight");
+  await prisma.artwork.update({where:{id:lead.id}, data:{createdAt:new Date(0),title:"A changed caption"}});
+  assert.equal((await gallery("","",1)).works[0].id,lead.id);
+  await prisma.artwork.update({where:{id:lead.id}, data:{title:lead.title}});
   const seen = new Set();
   const layout = load("@/app/(client)/layout.tsx").default;
   const page = load("@/app/(client)/page.tsx").default;
   for (const pageNumber of [1,2,3]) {
     const data = await gallery("","",pageNumber);
     assert.equal(data.total,26);
+    assert.equal(data.works.length, pageNumber === 3 ? 2 : 12);
+    assert.equal(data.works.some(row => row.id === lead.id), pageNumber === 1);
     for (const art of data.works) {
       assert.ok(!seen.has(art.id));
       seen.add(art.id);
@@ -89,11 +99,39 @@ test("the complete intake can be reviewed, published, filtered, paged and render
     }
     const markup=renderToStaticMarkup(layout({children:await page({searchParams:{page:String(pageNumber)}})}));
     assert.equal(markup.match(/Sold out/g)?.length,data.works.length);
+    assert.equal(markup.includes("Explore the collection"),pageNumber === 1);
+    assert.match(markup, /<div id="top" class="exhibition /);
+    assert.match(markup, /<a class="brand" href="\/#top"/);
+    const priority = [...markup.matchAll(/<img\b[^>]*fetchpriority="high"[^>]*>/gi)];
+    assert.equal(priority.length,1);
+    assert.ok(priority[0][0].includes("/media/" + data.works[0].id + "?"));
+    const links = [...markup.matchAll(/<link[^>]+href="(\/media\/[^"]+)"/g)];
+    const eager = [...markup.matchAll(/<img\b[^>]*loading="eager"[^>]*src="(\/media\/[^"]+)"/gi)].map(m=>m[1]);
+    const deferred = [...markup.matchAll(/<img\b[^>]*loading="lazy"[^>]*src="\/media\/[^"]+"[^>]*>/gi)];
+    assert.equal(deferred.length, data.works.length - eager.length);
+    for (const [tag] of deferred) assert.match(tag, /fetchpriority="low"/i);
+    const expected = data.works.slice(0,pageNumber === 1 ? 1 : 3);
+    assert.equal(eager.length,expected.length);
+    for (const [index,src] of eager.entries()) {
+      assert.ok(src.startsWith("/media/" + expected[index].id + "?"));
+      assert.ok(src.endsWith("thumb=1"));
+    }
+    assert.equal(new Set(links.map(m=>m[1])).size,links.length);
+    for (const [,href] of links) assert.ok(eager.includes(href));
+    assert.ok(links.some(m=>priority[0][0].includes(m[1])));
+    assert.doesNotMatch(markup, /imageHash|imageUrl|[a-f0-9]{64}|studio-artworks/);
     assert.doesNotMatch(markup,/Checkout|₹|signup|Original Available|Unsplash|Existing work/i);
     if (process.env.STUDIO_SNAPSHOTS) await snapshot("gallery-"+pageNumber,markup,images);
   }
   assert.equal(seen.size,26);
   const id = drafts.at(-1).id;
+  const full = await GET(new Request("https://test.local/media/"+id),{params:{id}});
+  images.set(id+":full",Buffer.from(await full.arrayBuffer()));
+  const about = load("@/app/(client)/about/page.tsx").default;
+  const bio = renderToStaticMarkup(layout({children:await about()}));
+  assert.match(bio,/from-teaching-to-art/);
+  assert.match(bio,/Supported by Family/);
+  if (process.env.STUDIO_SNAPSHOTS) await snapshot("about",bio,images);
   for(const [name, route, args] of [
     ["detail","artwork/[id]",{params:{id}}],["enquiry","commissions",{searchParams:{artwork:id}}]
   ]) {
@@ -110,5 +148,23 @@ test("the complete intake can be reviewed, published, filtered, paged and render
     assert.doesNotMatch(markup,/Sizes &amp; Pricing|Stock|Checkout/);
     if (process.env.STUDIO_SNAPSHOTS) await snapshot(name,'<div class="admin">'+markup+'</div>',images);
   }
+  t.diagnostic("Largest thumbnail " + Math.max(...[...images].filter(([key])=>!key.endsWith(":full")).map(([,bytes])=>bytes.length)) + " bytes");
+  t.diagnostic("Prioritised lead thumbnail " + images.get(lead.id).length + " bytes");
+  await prisma.artwork.update({where:{id:lead.id},data:{publication:"DRAFT"}});
+  assert.equal((await gallery("","",1)).works[0].id,id);
+  await prisma.artwork.update({where:{id:lead.id},data:{publication:"PUBLISHED",imageHash:null}});
+  assert.equal((await gallery("","",1)).works[0].id,id);
+  await prisma.artwork.update({where:{id:lead.id},data:{imageHash:lead.imageHash}});
+  let skipped = 0;
+  for (const work of works) {
+    for (const filename of [work.file,...work.duplicates]) {
+      const form = new FormData();
+      form.set("image",new File([await readFile(join("mom's artworks",filename))],filename));
+      assert.ok((await saveArtwork(form,true)).duplicate);
+      skipped++;
+    }
+  }
+  assert.equal(skipped,28);
+  assert.equal(files.size,52);
   t.diagnostic("First 3 gallery thumbnails total " + Math.round([...images.values()].slice(0,3).reduce((n,b)=>n+b.length,0)/1024) + " KiB");
 });

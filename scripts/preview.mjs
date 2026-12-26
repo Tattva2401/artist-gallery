@@ -5,7 +5,8 @@ import { spawn, execFileSync } from "node:child_process";
 import { createServer } from "node:http";
 import { randomUUID, randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import sharp from "sharp";
+import { createJiti } from "jiti";
+const { prepareImage } = createJiti(import.meta.url)("../lib/studio/images.ts");
 import { inspectCollection } from "./intake.mjs";
 
 const host = "127.0.0.1";
@@ -36,14 +37,15 @@ const today = Date.now();
 for (const [i, work] of works.entries()) {
   const detail = captions[work.hash];
   if (!detail) continue;
-  const key = randomUUID();
-  const image = sharp("mom's artworks/" + work.file).rotate();
-  files.set(key + "/thumb.webp", await image.clone().resize(800,960,{fit:"inside",withoutEnlargement:true}).webp({quality:86}).toBuffer());
-  files.set(key + "/view.webp", await image.webp({quality:92}).toBuffer());
+  const bytes = await readFile("mom's artworks/" + work.file);
+  const { fields, thumbnail, data } = await prepareImage(new File([bytes], work.file));
+  const key = fields.imageUrl;
+  files.set(key + "/thumb.webp", thumbnail);
+  files.set(key + "/view.webp", data);
   await db.query(`INSERT INTO "Artwork"
     (id,title,description,"imageUrl",category,"saleStatus","publication","imageHash","imageWidth","imageHeight","altText","createdAt","updatedAt","isAvailable")
     VALUES ($1,$2,'',$3,$4,$5,'PUBLISHED',$6,$7,$8,$9,$10,$10,false)`,
-    [work.hash.slice(0,16),detail.title,key,detail.category,detail.saleStatus,work.hash,work.width,work.height,detail.altText,new Date(today-i*1000).toISOString()]);
+    [randomUUID(),detail.title,key,detail.category,detail.saleStatus,work.hash,fields.imageWidth,fields.imageHeight,detail.altText,new Date(today-i*1000).toISOString()]);
 }
 const pg = new PGLiteSocketServer({ db, host, port: 0, maxConnections: 15 });
 try {

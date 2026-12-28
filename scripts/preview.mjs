@@ -5,10 +5,19 @@ import { spawn, execFileSync } from "node:child_process";
 import { createServer } from "node:http";
 import { randomUUID, randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import sharp from "sharp";
+import { createJiti } from "jiti";
+const load = createJiti(import.meta.url);
+const { prepareImage } = load("../lib/studio/images.ts");
+const { openingHash, byPreviewOrder } = load("../lib/studio/selection.ts");
 import { inspectCollection } from "./intake.mjs";
 
 const host = "127.0.0.1";
+// Override only for a separate disposable workspace with its own Next build output.
+const port = process.env.STUDIO_PREVIEW_PORT || "3187";
+if (!/^\d{4,5}$/.test(port) || +port < 1024 || +port > 65535) {
+  throw new Error("Choose a local preview port from 1024 to 65535.");
+}
+const production = process.argv.includes("--production");
 const admin = "studio@example.test";
 const password = randomBytes(10).toString("hex");
 const secret = randomUUID();
@@ -26,24 +35,23 @@ try { works = await inspectCollection(); } catch (error) {
   if (error.code !== "ENOENT") throw error;
   console.log("Source folder missing. Starting with an empty test catalogue.");
 }
-const first = ["Portrait in Vermilion", "Cranes in Moonlight", "Sunflowers and Butterfly", "Krishna", "The Gramophone", "Lotus Pond"];
-const rank = work => {
-  const i = first.indexOf(captions[work.hash]?.title);
-  return i === -1 ? first.length : i;
-};
-works.sort((a,b) => rank(a) - rank(b));
+works.sort(byPreviewOrder);
+let openingId = "";
 const today = Date.now();
 for (const [i, work] of works.entries()) {
   const detail = captions[work.hash];
   if (!detail) continue;
-  const key = randomUUID();
-  const image = sharp("mom's artworks/" + work.file).rotate();
-  files.set(key + "/thumb.webp", await image.clone().resize(800,960,{fit:"inside",withoutEnlargement:true}).webp({quality:86}).toBuffer());
-  files.set(key + "/view.webp", await image.webp({quality:92}).toBuffer());
+  const bytes = await readFile("mom's artworks/" + work.file);
+  const { fields, thumbnail, data } = await prepareImage(new File([bytes], work.file));
+  const key = fields.imageUrl;
+  const id = randomUUID();
+  if (work.hash === openingHash) openingId = id;
+  files.set(key + "/thumb.webp", thumbnail);
+  files.set(key + "/view.webp", data);
   await db.query(`INSERT INTO "Artwork"
     (id,title,description,"imageUrl",category,"saleStatus","publication","imageHash","imageWidth","imageHeight","altText","createdAt","updatedAt","isAvailable")
     VALUES ($1,$2,'',$3,$4,$5,'PUBLISHED',$6,$7,$8,$9,$10,$10,false)`,
-    [work.hash.slice(0,16),detail.title,key,detail.category,detail.saleStatus,work.hash,work.width,work.height,detail.altText,new Date(today-i*1000).toISOString()]);
+    [id,detail.title,key,detail.category,detail.saleStatus,work.hash,fields.imageWidth,fields.imageHeight,detail.altText,new Date(today-i*1000).toISOString()]);
 }
 const pg = new PGLiteSocketServer({ db, host, port: 0, maxConnections: 15 });
 try {
@@ -103,20 +111,37 @@ const api = createServer(async (req, res) => {
   } catch { reply({message:"Invalid request"},400); }
 });
 await new Promise(resolve => api.listen(0,host,resolve));
-const port = "3187";
 const env = {
   ...process.env, DATABASE_URL:database, DIRECT_URL:database,
   NEXT_PUBLIC_SUPABASE_URL:"http://" + host + ":" + api.address().port,
   NEXT_PUBLIC_SUPABASE_ANON_KEY:"local-preview", SUPABASE_SERVICE_ROLE_KEY:secret,
-  ADMIN_EMAIL:admin, STUDIO_URL:"", NEXT_TELEMETRY_DISABLED:"1",
+  STUDIO_FEATURED_ARTWORK_ID:openingId, ADMIN_EMAIL:admin, STUDIO_URL:"", NEXT_TELEMETRY_DISABLED:"1",
 };
-console.log("Disposable studio preview • all changes disappear at shutdown.");
-console.log("Local test sign-in",admin,password);
-const next = spawn("node_modules/.bin/next",["dev","--webpack","--hostname",host,"--port",port],{env,stdio:"inherit"});
-for (const signal of ["SIGTERM","SIGINT"]) process.once(signal, () => next.kill(signal));
-next.once("exit", async code => {
+async function closeFixtures() {
   api.close();
   await pg.stop();
   await db.close();
+}
+if (production) {
+  // The same disposable credentials must be used at build time and at runtime.
+  // Run from a separate workspace when a different preview is already active.
+  const build = spawn("npm", ["run", "build"], { env, stdio: "inherit" });
+  for (const signal of ["SIGTERM", "SIGINT"]) process.once(signal, () => build.kill(signal));
+  const code = await new Promise(resolve => {
+    build.once("exit", resolve);
+    build.once("error", () => resolve(1));
+  });
+  if (code !== 0) {
+    await closeFixtures();
+    process.exit(code || 1);
+  }
+}
+console.log("Disposable studio preview • all changes disappear at shutdown.");
+console.log("Local test sign-in",admin,password);
+const nextArgs = production ? ["start"] : ["dev", "--webpack"];
+const next = spawn("node_modules/.bin/next",[...nextArgs,"--hostname",host,"--port",port],{env,stdio:"inherit"});
+for (const signal of ["SIGTERM","SIGINT"]) process.once(signal, () => next.kill(signal));
+next.once("exit", async code => {
+  await closeFixtures();
   process.exitCode = code ?? 0;
 });

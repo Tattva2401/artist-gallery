@@ -1,7 +1,9 @@
+import { sharePage } from "@/lib/studio/sharing";
+import GalleryReturn from "@/components/GalleryReturn";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ArrowUpRight } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import { findPublished } from "@/app/actions/gallery";
 import { saleLabels } from "@/lib/studio/rules";
 import { studio } from "@/lib/studio-content";
@@ -15,9 +17,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!art) return { title: "Painting unavailable" };
   const title = art.title + " | " + studio.artistName;
   const description = art.description.slice(0, 180) || art.altText || studio.galleryIntro;
-  return { title, description, ...(process.env.STUDIO_URL && {
-    openGraph: { title, description, images: ["/media/" + art.id] },
-  }) };
+  return sharePage("/artwork/" + encodeURIComponent(art.id), title, description, "/media/" + encodeURIComponent(art.id));
 }
 
 export default async function ArtworkPage({ params }: Props) {
@@ -25,7 +25,7 @@ export default async function ArtworkPage({ params }: Props) {
   if (!art) notFound();
   const details = [["Medium", art.medium], ["Dimensions", art.dimensions], ["Year", art.year], ["Collection", art.category]];
   return <article className="wrap detail">
-    <Link className="text-link" href="/"><ArrowLeft size={16}/> Gallery</Link>
+    <GalleryReturn id={art.id}/>
     <div className="detail-layout">
       <ArtworkImage art={art} full eager/>
       <section>

@@ -1,14 +1,15 @@
 import { resolve } from "node:path";
 import { createJiti } from "jiti";
-import { openTestDatabase } from "./local-db.mjs";
+import { attachTestDatabase, openTestDatabase } from "./local-db.mjs";
 
-export async function studioHarness() {
-  const state = await openTestDatabase();
+export async function studioHarness(restored) {
+  const state = restored ? attachTestDatabase(restored) : await openTestDatabase();
   process.env.DATABASE_URL = "postgresql://127.0.0.1:1/unused";
   process.env.NEXT_PUBLIC_SUPABASE_URL = "https://storage.example.test";
   process.env.SUPABASE_SERVICE_ROLE_KEY = "test-only";
   process.env.ADMIN_EMAIL = "tester@example.test";
   process.env.STUDIO_URL = "";
+  process.env.STUDIO_FEATURED_ARTWORK_ID = "";
   globalThis.prismaGlobal = state.prisma;
   globalThis.studioTestUser = null;
   const files = new Map();
@@ -16,7 +17,8 @@ export async function studioHarness() {
   const stub = resolve("tests/next-stubs.mjs");
   const load = createJiti(import.meta.url, {
     jsx: true, fsCache: false, tryNative: false,
-    alias: { "@/lib/supabase": stub, "@": resolve("."), "next/cache": stub, "next/navigation": stub },
+    // The Node renderer does not process the admin layout’s CSS import.
+    alias: { "./studio.css": stub, "@/lib/supabase": stub, "@": resolve("."), "next/cache": stub, "next/navigation": stub },
   });
   globalThis.fetch = async (url, options) => {
     const req = new Request(url, options);
@@ -29,6 +31,7 @@ export async function studioHarness() {
       return Response.json({Key:path});
     }
     if (req.method === "DELETE") {
+      if (state.failCleanup) return Response.json({ message: "Cleanup unavailable" }, {status: 400});
       for (const file of (await req.json()).prefixes) files.delete(file);
       return Response.json([]);
     }

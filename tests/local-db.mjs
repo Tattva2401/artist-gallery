@@ -41,6 +41,11 @@ export async function openTestDatabase() {
   await db.exec(`INSERT INTO "Artwork" (id,title,description,"imageUrl","updatedAt")
     VALUES ('prior','Existing work','Retain this text','https://images.unsplash.com/example',now())`);
   await db.exec(migration);
+  return attachTestDatabase(db);
+}
+
+// Also exercise the real Prisma adapter against a restored in-memory database.
+export function attachTestDatabase(db) {
   const queue = new PGLiteSocketServer({ db }).queryQueue;
   const pool = new Pool({
     max: 1, user: "postgres", database: "postgres", ssl: false,

@@ -1,33 +1,36 @@
-import type { Metadata } from "next";
+import { sharePage } from "@/lib/studio/sharing";
 import Link from "next/link";
 import { artistSections, studio } from "@/lib/studio-content";
 
-export const metadata: Metadata = {
-  title: `About ${studio.artistName} | ${studio.name}`,
-  description: studio.shortBiography,
-};
+import { gallery } from "@/app/actions/gallery";
+import { PaintingImage } from "@/components/ArtworkImage";
 
-export default function AboutPage() {
+export const metadata = sharePage("/about", `About ${studio.artistName} | ${studio.name}`, studio.shortBiography);
+export const dynamic = "force-dynamic";
+
+export default async function AboutPage() {
+  const { works } = await gallery("", "", 1);
+  const illustration = works[1] ?? works[0];
   return (
     <article className="bg-cream text-obsidian">
-      <header className="border-b border-gold-antique/30">
-        <div className="mx-auto max-w-6xl px-6 py-14 text-center sm:px-10 sm:py-20 lg:py-24">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-sapphire-peacock">
-            About the artist
-          </p>
-          <h1 className="studio-serif mx-auto mt-5 max-w-4xl text-[clamp(2.5rem,5.5vw,4.5rem)] leading-[1.12]">
-            {studio.artistName}
-          </h1>
-          <p className="mt-5 text-base text-obsidian/75 sm:text-lg">
-            {studio.roles.split(" | ").join(" · ")}
-          </p>
-          <p className="mt-3 text-sm text-obsidian/65">{studio.location}</p>
-          <div aria-hidden="true" className="mx-auto mt-8 h-px w-16 bg-gold-antique" />
+      <header className="wrap about-intro">
+        <div>
+          <p className="imprint">About the artist</p>
+          <h1 className="studio-serif">{studio.artistName}</h1>
+          <p>{studio.roles.split(" | ").join(" · ")}</p>
+          <p className="metadata">{studio.location}</p>
+          <blockquote>“Every artwork I create begins with an intention, and I hope that each painting leaves the viewer with a thought, a feeling, or a question of their own.”
+            <cite>— {studio.artistName}</cite>
+          </blockquote>
         </div>
+        {illustration && <figure>
+          <div className="about-art"><PaintingImage art={illustration} eager/></div>
+          <figcaption><Link className="text-link" href={"/artwork/" + encodeURIComponent(illustration.id)}>Painting · {illustration.title} ↗</Link></figcaption>
+        </figure>}
       </header>
 
       <div className="mx-auto grid max-w-6xl gap-10 px-6 py-10 sm:px-10 sm:py-16 lg:grid-cols-[215px_minmax(0,1fr)] lg:gap-16">
-        <aside className="self-start lg:sticky lg:top-8">
+        <aside className="self-start lg:sticky lg:top-28">
           <nav aria-label="About page sections" className="border-b border-gold-antique/30 pb-6 lg:border-b-0 lg:border-r lg:pb-2 lg:pr-6">
             <p className="mb-3 text-xs font-semibold uppercase tracking-[0.15em] text-sapphire-peacock">On this page</p>
             <ul className="flex flex-wrap gap-x-5 gap-y-3 lg:flex-col">
@@ -80,7 +83,7 @@ export default function AboutPage() {
           ))}
 
           <div className="mt-14 flex flex-wrap gap-3 border-t border-gold-antique/40 pt-8 sm:mt-16">
-            <Link href="/" className="inline-flex items-center justify-center bg-sapphire-peacock px-5 py-3 text-sm font-semibold text-cream transition-colors hover:bg-obsidian focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sapphire-peacock">
+            <Link href="/#collection" className="inline-flex items-center justify-center bg-sapphire-peacock px-5 py-3 text-sm font-semibold text-cream transition-colors hover:bg-obsidian focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sapphire-peacock">
               Explore the gallery
             </Link>
             <Link href="/commissions" className="inline-flex items-center justify-center border border-sapphire-peacock px-5 py-3 text-sm font-semibold text-sapphire-peacock transition-colors hover:bg-sapphire-peacock hover:text-cream focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sapphire-peacock">

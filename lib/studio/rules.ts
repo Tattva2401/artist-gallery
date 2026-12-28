@@ -5,7 +5,7 @@ export const saleLabels = {
 } satisfies Record<SaleStatus, string>;
 
 export const visibilityLabels = {
-  DRAFT: "Draft", PUBLISHED: "Published", ARCHIVED: "Archived",
+  DRAFT: "Private draft", PUBLISHED: "In gallery", ARCHIVED: "Archived",
 } satisfies Record<Publication, string>;
 
 export const inquiryLabels = {
@@ -14,6 +14,13 @@ export const inquiryLabels = {
 
 export type InquiryStatus = keyof typeof inquiryLabels;
 export const maxUploadBytes = 12 * 1024 * 1024;
+
+// Empty file controls can become named, zero-byte files in multipart transport.
+// Use the picker selection so a genuine empty file still reaches validation.
+export function setSelectedImage(form: FormData, file?: File) {
+  if (file) form.set("image", file);
+  else form.delete("image");
+}
 
 export function hasKey<T extends object>(values: T, key: unknown): key is keyof T {
   return typeof key === "string" && Object.hasOwn(values, key);

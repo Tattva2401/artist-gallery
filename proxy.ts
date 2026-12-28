@@ -19,9 +19,16 @@ export default async function proxy(request: NextRequest) {
       },
     },
   );
-  const { data: { user }, error } = await supabase.auth.getUser();
-  if (error || !canAdmin(user, process.env.ADMIN_EMAIL)) {
-    const denied = NextResponse.redirect(new URL("/admin/login", request.url), 303);
+  const allowed = await supabase.auth.getUser()
+    .then(({ data, error }) => !error && canAdmin(data.user, process.env.ADMIN_EMAIL))
+    .catch(() => false);
+  if (!allowed) {
+    // Reject the mutation without navigating away from the in-memory form.
+    const editing = request.method === "POST" && request.headers.has("next-action") &&
+      request.nextUrl.pathname.startsWith("/admin/artworks/");
+    const denied = editing
+      ? new NextResponse(null, { status: 401, headers: { "Cache-Control": "private, no-store" } })
+      : NextResponse.redirect(new URL("/admin/login", request.url), 303);
     response.cookies.getAll().forEach(cookie => denied.cookies.set(cookie));
     return denied;
   }

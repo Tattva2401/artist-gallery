@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FooterGallery } from "./GalleryReturn";
 import { studio } from "@/lib/studio-content";
 import { whatsappLink } from "@/lib/studio/rules";
 
@@ -7,7 +8,7 @@ export default function Footer() {
     <div className="wrap foot-grid">
       <div><div className="studio-serif text-2xl mb-2">{studio.name}</div><p>{studio.location}</p></div>
       <nav aria-label="Footer">
-        <Link href="/">Gallery</Link>
+        <FooterGallery/>
         <Link href="/about">About the artist</Link>
         <Link href="/about#from-teaching-to-art">Workshops</Link>
         <Link href="/commissions">Commissions</Link>

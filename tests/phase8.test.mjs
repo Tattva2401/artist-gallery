@@ -64,6 +64,10 @@ test("Phase 8 isolated regressions", async t => {
       assert.equal((await sharp(data).metadata()).format,"webp");
       assert.equal((await sharp(thumbnail).metadata()).width,800);
     }
+    const portrait = await prepareImage(file(await pixels(1000,2000).png().toBuffer()));
+    const reduced = await sharp(portrait.thumbnail).metadata();
+    assert.deepEqual([reduced.width,reduced.height],[400,800]);
+    assert.deepEqual([portrait.fields.imageWidth,portrait.fields.imageHeight],[1000,2000]);
     const animated = await sharp(Buffer.concat([Buffer.alloc(300),Buffer.alloc(300,255)]),
       {raw:{width:10,height:20,channels:3,pageHeight:10}}).webp({delay:[100,100],loop:0}).toBuffer();
     assert.equal((await sharp(animated).metadata()).pages,2);
@@ -85,13 +89,123 @@ test("Phase 8 isolated regressions", async t => {
   const id = saved.id;
   const row = () => prisma.artwork.findUniqueOrThrow({where:{id}});
   const version = async () => (await row()).updatedAt.toISOString();
+  await t.test("studio pages expose distinct titles, keyboard skip targets and private indexing", async () => {
+    const root = load("@/app/admin/layout.tsx").metadata;
+    assert.equal(root.robots.index,false);
+    const titles = new Set([root.title.default]);
+    for (const path of ["page","artworks/page","artworks/batch/page","artworks/new/page","artworks/[id]/page","commissions/page"]) {
+      const { metadata } = load("@/app/admin/(dashboard)/" + path + ".tsx");
+      assert.ok(metadata.title);
+      titles.add(metadata.title);
+    }
+    assert.equal(titles.size,7);
+    const adminLayout = load("@/app/admin/(dashboard)/layout.tsx").default;
+    const publicLayout = load("@/app/(client)/layout.tsx").default;
+    for (const [layout, target] of [[adminLayout,"studio-content"],[publicLayout,"content"]]) {
+      const markup = html(await layout({children:null}));
+      assert.ok(markup.includes('href="#' + target + '"'));
+      assert.ok(markup.includes('id="' + target + '" tabindex="-1"'));
+    }
+  });
+  await t.test("an unconfirmed save keeps recovery in a separate tab and asks for verification before retry", () => {
+    const recovery = html(React.createElement(load("@/components/admin/SaveRecovery").default));
+    assert.match(recovery, /Keep this tab open/);
+    assert.match(recovery, /sign in there if needed/);
+    assert.match(recovery, /retry only if the change is missing/);
+    assert.match(recovery, /unsaved edits and photo selections/);
+    for (const href of ["/admin/login", "/admin/artworks"]) {
+      const link = recovery.match(/<a [^>]*>/g).find(a => a.includes('href="' + href + '"'));
+      assert.match(link, /target="_blank"/);
+      assert.match(link, /rel="noopener"/);
+    }
+  });
+  await t.test("recovery actions distinguish matching titles and never include private notes or file names", () => {
+    const { RecoveryNotices } = load("@/components/admin/InterruptedWork");
+    const copies = ["a","b","c"].map((id,i) => ({
+      path:"/admin/artworks/"+id, kind:"editor", needsReview:false,
+      data:{fields:form({ title:i===2 ? " " : "કમળ & <sky>",description:"Private story" })},
+    }));
+    copies.push({path:"/admin/artworks/batch",kind:"batch",needsReview:true,
+      data:{queue:[{file:file("private")}] }});
+    const view = html(React.createElement(RecoveryNotices,{copies,forget() {}}));
+    assert.match(view,/4 unfinished items in this tab/);
+    assert.match(view,/Check Paintings before retrying a save/);
+    assert.doesNotMatch(view,/Private story|test.png|<sky>/);
+    const controls = [...view.matchAll(/<(?:button|a) [^>]*aria-label="([^"]+)"/g)].map(m=>m[1]);
+    assert.equal(controls.length,8);
+    assert.equal(new Set(controls).size,8);
+    assert.match(controls[0],/Return to painting .*કમળ &amp; &lt;sky&gt;.*1 of 4/);
+    assert.match(controls[3],/Discard unfinished painting .*2 of 4/);
+    assert.match(controls[4],/Untitled/);
+    assert.equal(controls[6],"Return to queue");
+    assert.match(controls[7],/Discard unfinished photo queue/);
+  });
+  await t.test("a second trip through history keeps an uncertain batch paused for review", t => {
+    const { InterruptedWork } = load("@/components/admin/InterruptedWork");
+    let unmount;
+    t.mock.method(React,"useLayoutEffect",effect => {
+      const cleanup = effect();
+      if (cleanup) unmount = cleanup;
+    });
+    let copy = {path:"/admin/artworks/batch",kind:"batch",needsReview:true,
+      data:{queue:[{file:file("first"),outcome:"pending",status:"Saving…",saving:true}]}};
+    for (let visit=0;visit<2;visit++) {
+      const value = { copies:[copy], forget() { copy=undefined; }, keep(next) { copy=next; } };
+      const view=html(React.createElement(InterruptedWork.Provider,{value},React.createElement(admin("artworks/batch"))));
+      assert.match(view,/Import paused/);
+      assert.match(view,/Save unconfirmed/);
+      assert.match(view,/Check paintings in a new tab/);
+      assert.equal(copy,undefined);
+      unmount();
+      assert.equal(copy.needsReview,true);
+      assert.equal(copy.data.queue[0].outcome,"failed");
+    }
+  });
+  await t.test("recovered edits use the original version and an interrupted queue stays paused", async () => {
+    // Supply the in-memory layout context for a fresh render of each route.
+    const { InterruptedWork } = load("@/components/admin/InterruptedWork");
+    const withCopy = (component,copy) =>
+      html(React.createElement(InterruptedWork.Provider,{value:{copies:[copy]}},component));
+    const editor = await admin("artworks/[id]")({params:{id}, searchParams:{}});
+    const earlier = "2026-01-01T00:00:00.000Z";
+    const fields = form({title:"Restored અભ્યાસ",medium:"Ink and gold",year:"2024",
+      description:"Temporary story",publication:"DRAFT",saleStatus:"SOLD",version:earlier});
+    const result = withCopy(editor,{path:"/admin/artworks/"+id,kind:"editor",needsReview:true,
+      data:{fields,detailsOpen:true,fileError:""}});
+    for (const text of ["Restored અભ્યાસ","Ink and gold","Temporary story","2024","Save unconfirmed",
+      'name="version" value="'+earlier+'"',"Save private draft","Unsaved changes restored"]) assert.ok(result.includes(text),text);
+    assert.equal((await saveArtwork(form({...input,id,version:earlier}))).error.includes("another window"),true);
+    assert.equal((await prisma.artwork.findUniqueOrThrow({where:{id}})).title,input.title);
+
+    const queue = [
+      {file:file("first"),outcome:"saved",status:"Draft saved",id},
+      {file:file("second"),outcome:"pending",status:"Saving…",saving:true},
+      {file:file("last"),outcome:"pending",status:"Ready"},
+    ];
+    const batch = withCopy(React.createElement(admin("artworks/batch")),
+      {path:"/admin/artworks/batch",kind:"batch",needsReview:true,data:{queue}});
+    for (const text of ["1 draft saved","1 waiting","1 needs attention","Save unconfirmed",
+      "Open draft","Retry remaining images","Import paused"]) assert.ok(batch.includes(text),text);
+    assert.doesNotMatch(batch,/Importing…|Saving…/);
+    assert.equal(queue[1].status,"Saving…");
+  });
   await t.test("the server-rendered editor cannot publish or select files before hydration", async () => {
     const picker = /<input(?=[^>]*type="file")[^>]*disabled/;
-    assert.match(html(React.createElement(admin("artworks/batch"))), picker);
+    const batch = html(React.createElement(admin("artworks/batch")));
+    assert.match(batch, picker);
+    assert.match(batch, /Refreshing or leaving the studio can discard unsaved photos/);
     for (const page of ["artworks/new", "artworks/[id]"]) {
       const markup = html(await admin(page)({params:{id},searchParams:{}}));
       assert.match(markup, picker);
       assert.match(markup, /<fieldset[^>]*disabled/);
+      assert.match(markup, /Who can see this painting\?/);
+      assert.match(markup, /More details \(optional\)/);
+      assert.match(markup, /type="radio"[^>]*name="publication"|name="publication"[^>]*type="radio"/);
+      if (page === "artworks/new") {
+        assert.match(markup, /Save private draft/);
+        assert.match(markup, /<details class="studio-details">/);
+        assert.doesNotMatch(markup, /value="ARCHIVED"/);
+      }
     }
   });
   await t.test("metadata-only edits omit the empty file control but reject a chosen empty file", async () => {
@@ -158,7 +272,7 @@ test("Phase 8 isolated regressions", async t => {
     assert.equal((await metadata({params:{id}})).title,"Painting unavailable");
     for (const variant of ["","?thumb=1"]) assert.equal((await media(id,variant)).status,404);
     await assert.rejects(changeVisibility(form(change)),/login/);
-    await assert.rejects(saveArtwork(form({...input,id,version:await version()})),/login/);
+    assert.match((await saveArtwork(form({...input,id,version:await version()}))).error,/verify studio access/);
     draft.delete("artwork");
     assert.ok((await submitCommission(draft)).success);
     assert.equal((await prisma.commission.findFirstOrThrow()).details,"Keep this idea");
@@ -206,7 +320,7 @@ test("Phase 8 isolated regressions", async t => {
     assert.equal(await prisma.commission.count({where:{email}}),2);
   });
 
-  await t.test("failed cleanup keeps the known-good pair and identifies only the new upload for review", async () => {
+  await t.test("failed cleanup keeps the known-good pair and reports the issue without a private key", async () => {
     const saved = await row();
     const old = new Map(files);
     const error = console.error;
@@ -224,7 +338,8 @@ test("Phase 8 isolated regressions", async t => {
     for (const [name,bytes] of old) assert.deepEqual(files.get(name),bytes);
     const extra = [...files.keys()].filter(name=>!old.has(name));
     assert.equal(extra.length,1);
-    assert.ok(log.some(([message,key])=>message.includes("incomplete upload") && extra[0]===key+"/view.webp"));
+    assert.ok(log.some(([message])=>message.includes("incomplete upload")));
+    assert.ok(!JSON.stringify(log).includes(extra[0].split("/")[0]));
     assert.equal((await media(id)).status,200);
   });
 
@@ -239,11 +354,17 @@ test("Phase 8 isolated regressions", async t => {
     const listing = async () => html(await admin("artworks")(args({q:data.title})));
     const overview = load("@/app/admin/(dashboard)/page.tsx").default;
     assert.doesNotMatch(await listing(),/View on site/);
+    const savedOutside = html(await admin("artworks")(args({q:"no matches",saved:id})));
+    assert.match(savedOutside,/Saved: A &amp; B #2/);
+    assert.match(savedOutside,/Private draft. Visitors cannot see it/);
+    assert.match(savedOutside,/Open draft/);
+    const dashboard = html(await overview());
+    for (const action of ["Add a painting", "Manage paintings", "Read enquiries"]) assert.ok(dashboard.includes(action));
     assert.equal((await saveArtwork(await edit({saleStatus:"SOLD"}))).id,id);
     assert.equal((await fresh()).publication,"DRAFT");
     assert.equal((await saveArtwork(await edit({publication:"PUBLISHED"}))).id,id);
     assert.match(await listing(),/View on site/);
-    assert.match(html(await overview()),/Published paintings<\/span><strong>1<\/strong>/);
+    assert.match(html(await overview()),/Visible in gallery<\/span><strong>1<\/strong>/);
     globalThis.studioTestUser = null;
     assert.equal((await findPublished(id)).title,data.title);
     const publicPage = html(await enquiry(args({artwork:id})));
@@ -264,8 +385,11 @@ test("Phase 8 isolated regressions", async t => {
     assert.match(inbox,/mailto:lifecycle@example.test/);
     assert.match(inbox,/A small landscape/);
     assert.match(inbox,/IST/);
+    assert.match(inbox,/<button[^>]*disabled[^>]*>Save status<\/button>/);
     assert.equal(await changeInquiry("",status),"Saved");
     assert.match(await changeInquiry("",status),/changed/);
+    const accepted = html(await admin("commissions")(args({state:"ACCEPTED"})));
+    assert.match(accepted,/<option value="ACCEPTED" selected="">Accepted<\/option>/);
     assert.doesNotMatch(html(await admin("commissions")(args({state:"PENDING"}))),/A small landscape/);
     assert.equal((await saveArtwork(await edit({publication:"PUBLISHED",saleStatus:"SOLD"}))).id,id);
     assert.equal((await findPublished(id)).saleStatus,"SOLD");
@@ -313,6 +437,7 @@ test("Phase 8 isolated regressions", async t => {
       assert.equal(catalogue.match(/catalogue-row/g)?.length,data.works.length);
       assert.equal(inbox.match(/<article/g)?.length,data.works.length);
       assert.match(inbox,/IST/);
+    assert.match(inbox,/<button[^>]*disabled[^>]*>Save status<\/button>/);
       assert.match(inbox,/mailto:case@example.test/);
       assert.match(catalogue,/q=Set&amp;state=PUBLISHED&amp;sale=SOLD/);
       assert.match(inbox,/state=DECLINED/);
@@ -327,7 +452,7 @@ test("Phase 8 isolated regressions", async t => {
     const lastInbox = html(await admin("commissions")(args({page:"3",state:"DECLINED"})));
     assert.match(lastInbox,/Page 2 of 2/);
     assert.equal(lastInbox.match(/<article/g)?.length,12);
-    assert.match(html(await admin("artworks")(args({q:"no matches"}))),/No paintings found/);
+    assert.match(html(await admin("artworks")(args({q:"no matches"}))),/No matching paintings/);
     assert.equal((await gallery("Set","Collection",999)).current,2);
   });
 });

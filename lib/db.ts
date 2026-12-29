@@ -6,7 +6,7 @@ const prismaClientSingleton = () => {
   const connectionString = process.env.DATABASE_URL
   if (!connectionString) throw new Error("DATABASE_URL is missing in .env")
   
-  const pool = new Pool({ connectionString })
+  const pool = new Pool({ connectionString, connectionTimeoutMillis: 10_000 })
   const adapter = new PrismaPg(pool)
   return new PrismaClient({ adapter })
 }

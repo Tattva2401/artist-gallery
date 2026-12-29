@@ -19,7 +19,16 @@ async function record(data: ReturnType<typeof inquiryInput>, ref: string) {
       where: { email: data.email, createdAt: { gte: new Date(Date.now() - 15 * 60_000) } },
       take: 3, orderBy: [{ createdAt: "desc" }, { id: "desc" }], select: { details: true, requestedSize: true },
     });
-    if (recent.some(row => row.details === details && row.requestedSize === data.requestedSize)) return "duplicate";
+    // Preserve the saved caption, but compare the stable reference when a
+    // visitor retries a lost response after the painting has been renamed.
+    if (recent.some(row => {
+      if (row.requestedSize !== data.requestedSize) return false;
+      if (row.details === details) return true;
+      if (!ref || !row.details.startsWith("Reference: ")) return false;
+      const split = row.details.indexOf("\n\n");
+      return split > 0 && row.details.slice(0, split).endsWith(" (" + ref + ")") &&
+        row.details.slice(split + 2) === data.details;
+    })) return "duplicate";
     if (recent.length >= 3) return "limited";
     await tx.commission.create({ data: { ...data, details } });
     return "created";

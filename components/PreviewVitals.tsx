@@ -8,19 +8,23 @@ function report({ name, value }: { name: string; value: number }) {
   const resources = performance.getEntriesByType("resource") as PerformanceResourceTiming[];
   const lead = document.querySelector<HTMLImageElement>(".frontispiece img");
   const request = resources.find(entry => entry.name === lead?.currentSrc);
-  if (request) console.info("Studio lab lead request start/end", Math.round(request.startTime), Math.round(request.responseEnd));
-  const sizes = { image: 0, script: 0, font: 0, paintings: 0 };
+  if (request) console.info("Studio lab lead start/first byte/end/bytes", Math.round(request.startTime),
+    Math.round(request.responseStart), Math.round(request.responseEnd), request.transferSize);
+  const sizes = { image: 0, script: 0, font: 0, paintings: 0, artworkBytes: 0 };
   for (const entry of resources) {
     const path = new URL(entry.name).pathname;
-    if (path.startsWith("/media/")) sizes.paintings++;
-    if (entry.initiatorType === "img" || path.startsWith("/media/")) sizes.image += entry.transferSize;
+    if (path.startsWith("/media/")) {
+      sizes.paintings++;
+      sizes.artworkBytes += entry.transferSize;
+    }
+    if (entry.initiatorType === "img" || path.startsWith("/media/") || /\.(webp|png|jpe?g|avif|svg)$/i.test(path)) sizes.image += entry.transferSize;
     else if (path.endsWith(".js")) sizes.script += entry.transferSize;
     else if (path.endsWith(".woff2")) sizes.font += entry.transferSize;
   }
   console.info("Studio lab bytes " + JSON.stringify(sizes));
 }
 
-// Development-only. No requests, asset paths, account information or persistent identifiers.
+// Disposable loopback previews only. No requests, asset paths, account information or persistent identifiers.
 export default function PreviewVitals() {
   useReportWebVitals(report);
   useEffect(() => {

@@ -7,6 +7,13 @@ export function storage() {
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!key) throw new ValidationError("Private image storage has not been configured.");
   return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, key, {
+    global: {
+      fetch(input, init) {
+        const timeout = AbortSignal.timeout(20_000);
+        const signal = init?.signal ? AbortSignal.any([init.signal, timeout]) : timeout;
+        return fetch(input, { ...init, signal });
+      },
+    },
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
   }).storage.from("studio-artworks");
 }
@@ -41,9 +48,9 @@ export async function prepareImage(file: File) {
     const { data, info } = await image.rotate().resize(2400, 2400, {
       fit: "inside", withoutEnlargement: true,
     }).webp({ quality: 92 }).toBuffer({ resolveWithObject: true });
-    const thumbnail = await sharp(bytes).rotate().resize(800, 960, {
+    const thumbnail = await sharp(bytes).rotate().resize(800, 800, {
       fit: "inside", withoutEnlargement: true,
-    }).webp({ quality: 82 }).toBuffer();
+    }).webp({ quality: 76, effort: 5 }).toBuffer();
     return {
       fields: { imageUrl: randomUUID(), imageWidth: info.width, imageHeight: info.height, imageHash },
       data, thumbnail,
@@ -64,7 +71,7 @@ export async function uploadImage(image: Awaited<ReturnType<typeof prepareImage>
       const { error } = await store.remove(uploaded);
       if (error) throw error;
     } catch {
-      console.error("Review incomplete upload in private storage", key);
+      console.error("Review incomplete upload in private storage.");
     }
   }
   try {

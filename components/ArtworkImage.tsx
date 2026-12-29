@@ -170,10 +170,28 @@ export default function ArtworkImage({ art, full = false, eager = false, works, 
 }) {
   const hydrated = useHydrated();
   const opener = useRef<HTMLButtonElement>(null);
+  // Native lazy loading can fetch several screens of art on slow connections.
+  // Keep the opening painting eager and request other frames as they approach.
+  const [near, setNear] = useState(false);
+  useEffect(() => {
+    const target = opener.current;
+    if (eager || near || !target) return;
+    if (!("IntersectionObserver" in window)) return;
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) {
+        setNear(true);
+        observer.disconnect();
+      }
+    }, { rootMargin: "120px 0px" });
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [eager, near]);
+  const show = eager || near || (hydrated && !("IntersectionObserver" in window));
+  const painting = <PaintingImage art={art} full={full} eager={eager} priority={eager && index === 0} retryFocus={opener}/>;
   const [open, setOpen] = useState(false);
   return <div className={full ? "art-frame detail-frame" : "art-frame"}>
-    <PaintingImage art={art} full={full} eager={eager} priority={eager && index === 0} retryFocus={opener}/>
-    <button ref={opener} type="button" className="expand-image" disabled={!hydrated} onClick={e => { e.currentTarget.focus({preventScroll:true}); setOpen(true); }}
+    {show ? painting : <noscript>{painting}</noscript>}
+    <button ref={opener} type="button" className="expand-image" onFocus={() => setNear(true)} disabled={!hydrated} onClick={e => { e.currentTarget.focus({preventScroll:true}); setOpen(true); }}
       aria-label={"Enlarge " + art.title} aria-haspopup="dialog">
       <span><Expand size={17}/></span>
     </button>

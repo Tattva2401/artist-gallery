@@ -72,7 +72,7 @@ test("access, catalogue lifecycle, private media, failure recovery and commissio
     assert.equal(canAdmin({email:user.email},user.email),false);
     assert.equal(canAdmin({app_metadata:{role:"admin"}}),true);
     globalThis.studioTestUser = { email:"visitor@example.test",user_metadata:{role:"admin"} };
-    await assert.rejects(saveArtwork(form(data)),/admin\/login/);
+    assert.match((await saveArtwork(form(data))).error,/verify studio access/);
     await assert.rejects(changeVisibility(form({})),/admin\/login/);
     await assert.rejects(changeInquiry("",form({})),/admin\/login/);
     assert.equal(files.size,0);
@@ -103,6 +103,18 @@ test("access, catalogue lifecycle, private media, failure recovery and commissio
   const get = () => prisma.artwork.findUniqueOrThrow({where:{id}});
   const version = async () => (await get()).updatedAt.toISOString();
   const draftVersion = await version();
+  await t.test("a duplicate from another window refreshes studio counts without a second write", async t => {
+    const before = await get();
+    const previousFiles = new Map(files);
+    const total = await prisma.artwork.count();
+    globalThis.studioRevalidated = [];
+    t.after(() => { delete globalThis.studioRevalidated; });
+    assert.equal((await saveArtwork(form({ image }), true)).duplicate, id);
+    assert.deepEqual(globalThis.studioRevalidated, ["/admin", "/admin/artworks"]);
+    assert.equal(await prisma.artwork.count(), total);
+    assert.deepEqual(await get(), before);
+    assert.deepEqual(files, previousFiles);
+  });
   await t.test("draft, duplicate, public detail and replacement", async () => {
     assert.equal(files.size,2);
     assert.equal((await saveArtwork(form(data))).duplicate,id);

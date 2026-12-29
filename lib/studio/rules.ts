@@ -5,7 +5,7 @@ export const saleLabels = {
 } satisfies Record<SaleStatus, string>;
 
 export const visibilityLabels = {
-  DRAFT: "Draft", PUBLISHED: "Published", ARCHIVED: "Archived",
+  DRAFT: "Private draft", PUBLISHED: "In gallery", ARCHIVED: "Archived",
 } satisfies Record<Publication, string>;
 
 export const inquiryLabels = {

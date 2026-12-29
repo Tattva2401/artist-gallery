@@ -1,4 +1,5 @@
 import { galleryPageSize as size } from "@/lib/studio/navigation";
+import { openingSelection } from "@/lib/studio/selection";
 import { cache } from "react";
 import type { Prisma } from "@prisma/client";
 import prisma from "@/lib/db";
@@ -11,7 +12,6 @@ const card = {
 
 export type Painting = Prisma.ArtworkGetPayload<{ select: typeof card }>;
 const newest = [{ createdAt: "desc" }, { id: "desc" }] satisfies Prisma.ArtworkOrderByWithRelationInput[];
-const leadHash = "bbf5adfa94a65c1bf8c010ecf1c984a3b2ddc1720c8e85b5e5b6204c1644f640";
 
 export function supportedSource(url: string) {
   return isManagedKey(url) || Boolean(legacySource(url));
@@ -55,10 +55,12 @@ export async function gallery(query: string, requested: string, page: number) {
   };
   const [total, preferred] = await Promise.all([
     prisma.artwork.count({ where }),
-    query || category ? null : prisma.artwork.findFirst({ where: { ...published, imageHash: leadHash }, select: card }),
+    query || category ? null : prisma.artwork.findFirst({ where: { AND: [published, openingSelection()] }, select: card }),
   ]);
   const pages = Math.max(1, Math.ceil(total / size));
   const current = Number.isSafeInteger(page) ? Math.min(pages, Math.max(1, page)) : 1;
+  // The featured work occupies the first slot but is excluded from this query.
+  // Page one needs 11 more paintings, so page two must skip only those 11.
   const works = await prisma.artwork.findMany({
     where: preferred ? { AND: [where, { id: { not: preferred.id } }] } : where,
     select: card, take: preferred && current === 1 ? size - 1 : size,

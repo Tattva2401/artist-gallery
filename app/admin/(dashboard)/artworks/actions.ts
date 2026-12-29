@@ -2,14 +2,20 @@
 import { revalidatePath } from "next/cache";
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/db";
-import { verifyAdmin } from "@/lib/auth";
+import { currentAdmin, readAdmin, verifyAdmin } from "@/lib/auth";
 import { artworkInput, ValidationError, hasKey, visibilityLabels } from "@/lib/studio/rules";
 import { prepareImage, uploadImage, isManagedKey, legacySource } from "@/lib/studio/images";
 import { categoryNames } from "@/app/actions/gallery";
 import manifest from "@/lib/studio/intake.json";
 
+function refreshStudioLists() {
+  revalidatePath("/admin");
+  revalidatePath("/admin/artworks");
+}
+
 function refresh(id: string) {
-  for (const path of ["/", "/about", "/commissions", "/sitemap.xml", "/artwork/" + id, "/admin", "/admin/artworks", "/admin/artworks/" + id]) {
+  refreshStudioLists();
+  for (const path of ["/", "/about", "/commissions", "/sitemap.xml", "/artwork/" + id, "/admin/artworks/" + id]) {
     revalidatePath(path);
   }
 }
@@ -18,8 +24,14 @@ function conflict() {
   return new ValidationError("This painting changed in another window. Reload before saving again.");
 }
 
-export async function saveArtwork(form: FormData, batch = false) {
-  await verifyAdmin();
+type SaveResult =
+  | { id: string; error?: never; duplicate?: never; recover?: never }
+  | { id?: never; error: string; duplicate?: string; recover?: boolean };
+
+export async function saveArtwork(form: FormData, batch = false): Promise<SaveResult> {
+  const expired = { recover: true, error: "We couldn’t verify studio access. Sign in again before saving." };
+  const admin = await currentAdmin().catch(() => null);
+  if (!admin) return expired;
   const id = batch ? "" : String(form.get("id") || "");
   try {
     const previous = id ? await prisma.artwork.findUnique({ where: { id } }) : null;
@@ -45,7 +57,12 @@ export async function saveArtwork(form: FormData, batch = false) {
     }
     if (image) {
       const existing = await prisma.artwork.findUnique({ where: { imageHash: image.fields.imageHash }, select: { id: true, title: true } });
-      if (existing && existing.id !== id) return { duplicate: existing.id, error: "Already in the catalogue as “" + existing.title + "”." };
+      if (existing && existing.id !== id) {
+        // A different tab may have just saved this photo. Back should show
+        // the same catalogue and draft count as the duplicate result.
+        refreshStudioLists();
+        return { duplicate: existing.id, error: "Already in the catalogue as “" + existing.title + "”." };
+      }
     }
     const replacement = image && image.fields.imageHash !== previous?.imageHash ? image : null;
     if (!replacement && previous && fields.publication === "PUBLISHED" &&
@@ -54,6 +71,15 @@ export async function saveArtwork(form: FormData, batch = false) {
     }
 
     const rollback = replacement ? await uploadImage(replacement) : null;
+    if (rollback) {
+      // Uploading may outlast the session. Recheck without the request cache
+      // before assigning the new media pair to a catalogue record.
+      const fresh = await readAdmin().catch(() => null);
+      if (!fresh || fresh.id !== admin.id) {
+        await rollback();
+        return expired;
+      }
+    }
     let saved;
     try {
       if (previous) {
@@ -75,7 +101,7 @@ export async function saveArtwork(form: FormData, batch = false) {
           const owner = await prisma.artwork.findFirst({ where: { imageUrl: key }, select: { id: true } });
           if (!owner) await rollback();
         } catch {
-          console.error("Check unconfirmed private upload", replacement.fields.imageUrl);
+          console.error("Check unconfirmed private upload against the catalogue.");
         }
       }
       throw error;
@@ -88,7 +114,7 @@ export async function saveArtwork(form: FormData, batch = false) {
       if (error.code === "P2025") return { error: conflict().message };
       if (error.code === "P2002") return { error: "This image already exists in the catalogue." };
     }
-    return { error: "Couldn’t confirm the save. Check your catalogue before retrying." };
+    return { recover: true, error: "Couldn’t confirm the save. Check your catalogue before retrying." };
   }
 }
 

@@ -6,6 +6,8 @@ import prisma from "@/lib/db";
 import { verifyAdmin } from "@/lib/auth";
 import ArtworkForm from "@/components/admin/ArtworkForm";
 
+export const metadata = { title: "Edit painting" };
+
 export default async function EditArtwork({ params, searchParams }: { searchParams: Promise<Search>; params: Promise<{ id: string }> }) {
   await verifyAdmin();
   const { id } = await params;

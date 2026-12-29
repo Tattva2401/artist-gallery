@@ -1,5 +1,13 @@
 # Changelog
 
+## Studio release candidate · Unreleased
+
+- Keep a featured painting in place across title changes and replacements using its saved ID.
+- Restore interrupted edits and batch queues within the current studio tab. Recheck administrator access after uploading a photo.
+- Recognise repeat enquiries after a referenced painting changes name. Keep the original caption in the inbox.
+- Show the configured file limit before upload. Apply the same size check in both editors and on the server.
+- Exercise migration, recovery and access changes using isolated fixtures.
+
 ## Phase 8 — 2026-12-26 (pre-release checkpoint)
 
 - Opened the gallery with Kavita’s name and a full painting, followed by a responsive collection, personal introduction and commission invitation. Added restrained motion, reduced-motion styles and a studio sharing card.

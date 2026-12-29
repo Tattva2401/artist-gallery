@@ -3,6 +3,7 @@
   "git": {
     "deploymentEnabled": {
       "checkpoint/studio-showcase-2026-12-25": false,
+      "release/studio-2026-12-29": false,
       "main": false
     }
   }

@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { saveArtwork } from "@/app/admin/(dashboard)/artworks/actions";
-import { maxUploadBytes } from "@/lib/studio/rules";
+import { uploadLimitLabel, uploadSizeError } from "@/lib/studio/rules";
 import SaveRecovery from "./SaveRecovery";
 import { useUnsavedWork } from "./useUnsavedWork";
 import { useHydrated } from "@/components/useHydrated";
@@ -46,14 +46,15 @@ export default function BatchImport() {
     for (const [index, entry] of next.entries()) {
       if (stop.current) break;
       if (entry.outcome === "saved" || entry.outcome === "skipped") continue;
-      const form = new FormData();
-      form.set("image", entry.file);
       next[index] = { ...entry, outcome: "pending", saving: true, status: "Saving…" };
       setQueue([...next]);
       try {
-        if (entry.file.size > maxUploadBytes || !entry.file.size) {
-          next[index] = { ...entry, outcome: "failed", status: "Invalid file size. Choose an image up to 12 MB." };
+        const sizeIssue = uploadSizeError(entry.file.size);
+        if (sizeIssue) {
+          next[index] = { ...entry, outcome: "failed", status: sizeIssue };
         } else {
+          const form = new FormData();
+          form.set("image", entry.file);
           const result = await saveArtwork(form, true);
           if (result.recover) {
             stop.current = true;
@@ -77,7 +78,7 @@ export default function BatchImport() {
     <div className="workspace-title"><h1>Add several paintings</h1></div>
     {restored && finished < queue.length && <p className="studio-notice" role="status">Unfinished queue restored in this tab. Check the photo list before continuing.</p>}
     <section className="paper fields">
-      <p>Choose photos to save as private drafts. Exact duplicates are skipped. Keep this tab open until saving finishes. Save before going back. Refreshing or leaving the studio can discard unsaved photos.</p>
+      <p>Choose photos up to {uploadLimitLabel} each to save as private drafts. Exact duplicates are skipped. Keep this tab open until saving finishes. Save before going back. Refreshing or leaving the studio can discard unsaved photos.</p>
       <label>Choose painting photos<input type="file" multiple disabled={!hydrated || busy} accept="image/jpeg,image/png,image/webp"
         onChange={e => {
           const added = Array.from(e.target.files || [], (file): Entry => ({ file, status: "Ready", outcome: "pending" }));

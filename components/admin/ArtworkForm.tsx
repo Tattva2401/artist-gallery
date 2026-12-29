@@ -6,7 +6,7 @@ import Image from "next/image";
 import Link from "next/link";
 import type { Artwork, SaleStatus, Publication } from "@prisma/client";
 import { saveArtwork } from "@/app/admin/(dashboard)/artworks/actions";
-import { hasKey, visibilityLabels, saleLabels, maxUploadBytes, setSelectedImage } from "@/lib/studio/rules";
+import { hasKey, visibilityLabels, saleLabels, uploadLimitLabel, uploadSizeError, setSelectedImage } from "@/lib/studio/rules";
 import { PaintingImage } from "@/components/ArtworkImage";
 import { useUnsavedWork } from "./useUnsavedWork";
 import { useInterruptedWork } from "./InterruptedWork";
@@ -117,15 +117,16 @@ export default function ArtworkForm({ art, categories, query }: { categories: st
             setError("");
             setFileError("");
             setDuplicate("");
-            if (file && (file.size > maxUploadBytes || !file.size)) {
+            const sizeIssue = file && uploadSizeError(file.size);
+            if (sizeIssue) {
               event.target.value = "";
-              setFileError("Choose a non-empty image up to 12 MB.");
+              setFileError(sizeIssue);
               setPreview("");
             } else setPreview(file ? URL.createObjectURL(file) : "");
           }}/>
         </label>
         {retained && <p className="metadata">Restored photo · {retained.name}</p>}
-        <p className="metadata">Use a JPG, PNG or WebP image, up to 12 MB.</p>
+        <p className="metadata">Use a JPG, PNG or WebP image, up to {uploadLimitLabel}.</p>
         <div className="art-frame">
           {preview ? <Image fill unoptimized src={preview} onError={() => setFileError("Cannot read this file. Choose another image.")} alt="Selected painting preview" className="object-contain"/> :
             art ? <PaintingImage art={art} eager/> : <span>Preview appears here after choosing a photo</span>}

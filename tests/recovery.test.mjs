@@ -695,16 +695,16 @@ test("Release rehearsal · restore, restrict access, then upgrade a disposable c
 
   await t.test("Exercise editor saves at 4 MB, 5 MB, 12 MiB and one byte over the limit", async () => {
     globalThis.studioTestUser=user;
-    const limit = 12*1024*1024;
-    const bytes = Buffer.alloc(limit+1);
+    const {maxUploadBytes: limit, uploadLimitLabel} = load("@/lib/studio/rules");
+    const bytes = Buffer.alloc(12*1024*1024+1);
     Buffer.from(copy.get("2.png")).copy(bytes);
-    for (const size of [4_000_000,5_000_000,limit,limit+1]) {
+    for (const size of new Set([4_000_000,5_000_000,12*1024*1024,limit,limit+1])) {
       const image = new File([bytes.subarray(0,size)],"test.png",{type:"image/png"});
       const count = await state.prisma.artwork.count();
       const previous = files.size;
       const result = await saveArtwork(form({image}),true);
       if (size>limit) {
-        assert.match(result.error,/12 MB/);
+        assert.match(result.error,new RegExp(uploadLimitLabel));
         assert.equal(await state.prisma.artwork.count(),count);
         assert.equal(files.size,previous);
       } else {

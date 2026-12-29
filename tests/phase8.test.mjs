@@ -54,7 +54,7 @@ test("Phase 8 isolated regressions", async t => {
 
   await t.test("file formats, orientation, animation, broken files and upload boundaries", async () => {
     const { prepareImage } = load("@/lib/studio/images");
-    const { maxUploadBytes } = load("@/lib/studio/rules");
+    const { maxUploadBytes, uploadLimitLabel } = load("@/lib/studio/rules");
     const rotated = await pixels(90,120).withMetadata({orientation:6}).jpeg().toBuffer();
     const result = await prepareImage(file(rotated));
     assert.deepEqual([result.fields.imageWidth,result.fields.imageHeight],[120,90]);
@@ -77,7 +77,7 @@ test("Phase 8 isolated regressions", async t => {
     assert.equal(exact.fields.imageWidth,2400);
     const padded = Buffer.alloc(maxUploadBytes + 1);
     rotated.copy(padded);
-    await assert.rejects(prepareImage(file(padded)),/12 MB/);
+    await assert.rejects(prepareImage(file(padded)),new RegExp(uploadLimitLabel));
     assert.ok((await prepareImage(file(padded.subarray(0,maxUploadBytes)))).data.length);
   });
 
@@ -190,13 +190,16 @@ test("Phase 8 isolated regressions", async t => {
     assert.equal(queue[1].status,"Saving…");
   });
   await t.test("the server-rendered editor cannot publish or select files before hydration", async () => {
+    const { uploadLimitLabel } = load("@/lib/studio/rules");
     const picker = /<input(?=[^>]*type="file")[^>]*disabled/;
     const batch = html(React.createElement(admin("artworks/batch")));
     assert.match(batch, picker);
+    assert.ok(batch.includes("up to " + uploadLimitLabel));
     assert.match(batch, /Refreshing or leaving the studio can discard unsaved photos/);
     for (const page of ["artworks/new", "artworks/[id]"]) {
       const markup = html(await admin(page)({params:{id},searchParams:{}}));
       assert.match(markup, picker);
+      assert.ok(markup.includes("up to " + uploadLimitLabel));
       assert.match(markup, /<fieldset[^>]*disabled/);
       assert.match(markup, /Who can see this painting\?/);
       assert.match(markup, /More details \(optional\)/);

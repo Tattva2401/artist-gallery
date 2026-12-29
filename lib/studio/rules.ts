@@ -13,7 +13,17 @@ export const inquiryLabels = {
 };
 
 export type InquiryStatus = keyof typeof inquiryLabels;
-export const maxUploadBytes = 12 * 1024 * 1024;
+// Keep the browser and Server Action on the same build-time transport limit.
+// The conservative profile was measured with multipart uploads on staging.
+const compactUploads = process.env.NEXT_PUBLIC_STUDIO_UPLOAD_PROFILE === "compact";
+export const maxUploadBytes = compactUploads ? 4_000_000 : 12 * 1024 * 1024;
+export const uploadLimitLabel = compactUploads ? "4 MB" : "12 MiB";
+
+export function uploadSizeError(size: number) {
+  if (!size) return "Choose a non-empty image.";
+  if (size > maxUploadBytes) return `Keep the original and choose a smaller copy up to ${uploadLimitLabel}.`;
+  return "";
+}
 
 // Empty file controls can become named, zero-byte files in multipart transport.
 // Use the picker selection so a genuine empty file still reaches validation.

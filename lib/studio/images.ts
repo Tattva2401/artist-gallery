@@ -1,7 +1,7 @@
 import sharp from "sharp";
 import { createHash, randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
-import { maxUploadBytes, ValidationError } from "./rules";
+import { uploadSizeError, ValidationError } from "./rules";
 
 export function storage() {
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -34,9 +34,8 @@ export function legacySource(value: string) {
 }
 
 export async function prepareImage(file: File) {
-  if (file.size > maxUploadBytes || !file.size) {
-    throw new ValidationError("Choose a non-empty image up to 12 MB.");
-  }
+  const issue = uploadSizeError(file.size);
+  if (issue) throw new ValidationError(issue);
   const bytes = Buffer.from(await file.arrayBuffer());
   const imageHash = createHash("sha256").update(bytes).digest("hex");
   try {

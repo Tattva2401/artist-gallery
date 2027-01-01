@@ -1,6 +1,6 @@
 import prisma from "@/lib/db";
 import { currentAdmin } from "@/lib/auth";
-import { storage, isManagedKey, legacySource } from "@/lib/studio/images";
+import { storage, isBatchKey, isManagedKey, legacySource } from "@/lib/studio/images";
 
 export async function GET(request: Request, context: { params: Promise<{ id: string }> }) {
   const { id } = await context.params;
@@ -15,7 +15,7 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
     if (!art || (art.publication !== "PUBLISHED" && !(await currentAdmin()))) return missing();
     if (isManagedKey(art.imageUrl)) {
       const file = new URL(request.url).searchParams.has("thumb") ? "thumb.webp" : "view.webp";
-      const { data, error } = await storage().download(art.imageUrl + "/" + file);
+      const { data, error } = await storage().download(art.imageUrl + (isBatchKey(art.imageUrl) ? "-" : "/") + file);
       if (error || !data) return error?.status === 404 ? missing() : unavailable();
       return new Response(data, { headers: { ...headers, "Content-Type": "image/webp" } });
     }

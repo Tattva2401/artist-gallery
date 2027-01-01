@@ -143,3 +143,10 @@
   .editor-actions .text-link { justify-content: center; }
   .enquiry-controls label { flex-basis: 100%; }
 }
+
+.admin .offer-editor,.admin .offer-row {display:grid;gap:12px;min-width:0}
+.admin .offer-row {padding:16px;border:1px solid var(--control-line);border-radius:6px}
+.admin .offer-row legend {padding:0 6px;font-size:14px}
+.admin .offer-editor .text-link {justify-self:start;min-height:40px}
+.admin .offer-editor .offer-hide {display:flex;align-items:center;gap:10px}
+.admin .offer-hide input {width:18px;height:18px;min-height:0;accent-color:var(--ink)}

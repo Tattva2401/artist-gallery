@@ -2,7 +2,7 @@
 // The six biography paragraphs span source screenshots 1 and 2.
 export const studio = {
   "name": "Tattva Art Studio",
-  "logoSrc": "/studio-emblem.webp",
+  "logoSrc": "/january-logo.jpeg",
   "whatsApp": "919879571248",
   "artistName": "Kavita Brijesh Rajput",
   "location": "Vadodara, Gujarat, India",

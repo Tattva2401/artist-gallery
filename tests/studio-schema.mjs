@@ -24,7 +24,7 @@ CREATE TABLE public._prisma_migrations (
 
 // For fixture setup only. Use checksums of the actual migration bytes.
 export async function entry(name) {
-  assert.ok(name === july || name === december);
+  assert.ok(name === july || name === december || name === "20270102000100_artwork_offers");
   const checksum = createHash("sha256").update(await migration(name)).digest("hex");
   return `INSERT INTO public._prisma_migrations
     (id,checksum,finished_at,migration_name,applied_steps_count,logs)

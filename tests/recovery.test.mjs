@@ -532,6 +532,7 @@ test("Release rehearsal · restore, restrict access, then upgrade a disposable c
   });
 
   await db.exec(catalogue);
+  await db.exec(await sql("migrations/20270102000100_artwork_offers/migration.sql"));
   const upgraded = await snapshot(db,tables);
   for (const table of tables) {
     assert.equal(upgraded[table].length,expected[table].length);

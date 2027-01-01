@@ -7,7 +7,7 @@ export const dynamic = "force-static";
 // Share only the approved identity. No catalogue images are persisted in the build.
 export async function GET() {
   const mask = Buffer.from('<svg width="248" height="248"><circle cx="124" cy="124" r="112" fill="white"/></svg>');
-  const emblem = await sharp(await readFile("public/studio-emblem.webp")).resize(248)
+  const emblem = await sharp(await readFile("public" + studio.logoSrc)).resize(248,248).ensureAlpha()
     .composite([{ input: mask, blend: "dest-in" }]).png().toBuffer();
   const card = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630">
     <rect width="1200" height="630" fill="#102945"/>

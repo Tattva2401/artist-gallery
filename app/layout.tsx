@@ -1,3 +1,4 @@
+import { boot } from "@/components/boot";
 import { sharePage } from "@/lib/studio/sharing";
 import localFont from "next/font/local";
 import "./globals.css";
@@ -9,5 +10,5 @@ const playfair = localFont({ src: "./fonts/playfair-latin.woff2", weight: "400 9
 export const metadata = sharePage("/", studio.name + " | Paintings by " + studio.artistName, studio.galleryIntro);
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
-  return <html lang="en-IN"><body className={inter.variable + " " + playfair.variable}>{children}</body></html>;
+  return <html lang="en-IN" data-look="seal" suppressHydrationWarning><head><script dangerouslySetInnerHTML={{__html:boot}}/></head><body className={inter.variable + " " + playfair.variable}>{children}</body></html>;
 }

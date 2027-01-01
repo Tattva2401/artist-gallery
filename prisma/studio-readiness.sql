@@ -64,7 +64,7 @@ GROUP BY r.oid,r.rolname ORDER BY 1;
 SELECT count(*) AS works,
        count(*) FILTER (WHERE "imageUrl" LIKE 'https://images.unsplash.com/%') AS sample_candidates,
        count(*) FILTER (WHERE "imageUrl" LIKE '%/storage/v1/object/public/artworks/%') AS legacy_urls,
-       count(*) FILTER (WHERE "imageUrl" ~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$') AS managed_keys
+       count(*) FILTER (WHERE "imageUrl" ~ '^([0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}|january-2027/B[0-9]{2})$') AS managed_keys
 FROM public."Artwork";
 
 SELECT count(*) AS order_items,
@@ -91,9 +91,9 @@ FROM storage.buckets WHERE id IN ('studio-artworks','artworks') ORDER BY id;
 
 WITH refs AS (
   SELECT DISTINCT "imageUrl" AS key FROM public."Artwork"
-  WHERE "imageUrl" ~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
+  WHERE "imageUrl" ~ '^([0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}|january-2027/B[0-9]{2})$'
 ), expected AS (
-  SELECT key || '/' || f AS path FROM refs CROSS JOIN (VALUES ('view.webp'),('thumb.webp')) files(f)
+  SELECT key || CASE WHEN key LIKE 'january-2027/%' THEN '-' ELSE '/' END || f AS path FROM refs CROSS JOIN (VALUES ('view.webp'),('thumb.webp')) files(f)
 ), stored AS (
   SELECT name AS path FROM storage.objects WHERE bucket_id = 'studio-artworks'
 )

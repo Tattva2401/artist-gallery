@@ -26,6 +26,7 @@ model Artwork {
   description String
   imageUrl    String
   dimensions  String?
+  offers      Json        @default("[]")
   category    String?
   isAvailable Boolean     @default(true) // Legacy commerce field only
   publication Publication @default(DRAFT)

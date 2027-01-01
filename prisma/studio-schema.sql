@@ -45,6 +45,9 @@ WITH tables AS (
     count(*) FILTER (WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL AND
       migration_name='20261225000100_studio_catalogue' AND
       checksum='cace88ebcb7a49144d69466194ee6e78301172a000ff44627842b952f3b60a76') AS catalogue
+    ,count(*) FILTER (WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL AND
+      migration_name='20270102000100_artwork_offers' AND
+      checksum='766d5f5571df71af1ae749263a25e3ba19080a2eb0b2b12e8e637e552e5b21c4') AS offers
   FROM public._prisma_migrations
 )
 -- Both signatures are independently checked by tests/schema.test.mjs.
@@ -55,6 +58,8 @@ SELECT fingerprint, recorded, initial, catalogue,
       fingerprint='55dad578edf14045679b5248a06094c1fed394a725c20730212781d176bce47b' THEN 'PRE_CATALOGUE'
     WHEN recorded=2 AND initial=1 AND catalogue=1 AND
       fingerprint='7041dc6a3a74bc1d1105c8501a7e5acab103bc43fe24355bfaf718e5b540f7f8' THEN 'CURRENT_MODEL'
+    WHEN recorded=3 AND initial=1 AND catalogue=1 AND offers=1 AND
+      fingerprint='67a171dab46e592239e0604d204afb531759f980779a34c284f1711474253d44' THEN 'CURRENT_MODEL'
     ELSE 'STOP'
   END AS layout
 FROM signature CROSS JOIN history;

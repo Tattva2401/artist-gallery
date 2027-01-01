@@ -1,0 +1,128 @@
+/* Medallion header. The centre colours were sampled down the supplied JPEG. */
+:root {
+  --band: clamp(114px, 15svh, 144px);
+  --lotus-ink: linear-gradient(180deg,#570c5e 0%,#520c7c 10%,#380588 20%,#2a169c 30%,#283caf 40%,#2467b3 50%,#2492b3 60%,#26b1b8 70%,#2ecec2 80%,#38e6cf 90%,#42f7d8 100%);
+  --edge: #d4ba79;
+}
+.exhibition { --header: var(--band); }
+.studio-mast {
+  background: var(--lotus-ink); isolation:isolate; border:0; box-shadow:0 1px #c4a66f;
+  color:#fffbef;
+}
+.studio-mast::before,.studio-mast::after {
+  content:""; position:absolute; inset:0; z-index:-1; pointer-events:none;
+}
+.studio-mast::before {
+  background:linear-gradient(110deg,#520c7c88,transparent 26% 74%,#520c7c88),
+    radial-gradient(ellipse 55% 255% at 50% 167%,transparent 0 31%,#283caf96 53%,#2a169ce0 69%,#380588 82%,#570c5e 100%);
+  mask-image: linear-gradient(90deg,#000 0% 19%,transparent 48% 52%,#000 81% 100%);
+}
+.studio-mast::after {
+  background: radial-gradient(ellipse 70% 580% at 50% -490%,transparent 99.7%,#f7dca863 99.79%,transparent 99.97%),
+    radial-gradient(ellipse 67% 460% at 50% -365%,transparent 99.7%,#f7dca86e 99.8%,transparent 100%);
+  mask-image:linear-gradient(90deg,#000 3%,transparent 20% 80%,#000 97%);
+}
+.studio-mast .mast-inner {
+  position:relative; padding:0; display:grid; grid-template-columns:1fr; height:var(--band);
+  width:min(91%,1270px); margin-inline:auto; align-items:center;justify-items:center;
+}
+.signature {
+  display:block;position:absolute;inset-inline-start:50%;top:50%;transform:translate(-50%,-50%);
+  height:calc(var(--band) * 1.037);aspect-ratio:1086/864; z-index:2;outline-offset:-6px;
+}
+.signature img {width:100%;height:100%;mask-image:linear-gradient(to right,transparent 9%,black 26% 74%,transparent 91%);clip-path:inset(2.2% 9%)}
+.studio-mast .signature:focus-visible {outline:2px solid white;border-radius:6px}
+.studio-mast nav {
+  display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr);width:100%;gap:clamp(206px,21vw,330px);
+  font-size:clamp(14px,1.13vw,17px);font-weight:490;letter-spacing:.008em;
+}
+.nav-wing {display:flex;align-items:center;justify-content:flex-end;gap:clamp(30px,5vw,82px)}
+.nav-wing + .nav-wing {justify-content:flex-start}
+.nav-wing a,.studio-mast .commission-link,.quick-ask {
+  position:relative;display:inline-flex;align-items:center;gap:6px;min-height:44px;white-space:nowrap;
+  padding:5px 0;background:none;border:0;color:inherit;font:inherit;text-shadow:0 1px 3px #0b22445e;
+}
+.nav-wing a::after {
+  content:"";position:absolute;bottom:1px;left:50%;height:1px;background:currentColor;width:0;
+  transform:translateX(-50%);transition:width .32s ease;
+}
+.nav-wing a:is([aria-current],:hover)::after {width:100%}
+.studio-mast .quick-ask,.studio-mast .menu-toggle {display:none}
+.studio-mast :focus-visible {outline:2px solid currentColor;outline-offset:3px}
+html[data-look=seal] {--band:86px}
+html[data-look=seal] .studio-mast {
+  background: linear-gradient(90deg,#570c5e 0%,#380588 23%,#283caf 39%,#2467b3 47%,#2467b3 53%,#283caf 61%,#380588 77%,#570c5e);
+  box-shadow:0 2px #3cefd5,0 4px #2492b3;
+}
+html[data-look=seal] .studio-mast::before {display:none}
+html[data-look=seal] .studio-mast::after {background:linear-gradient(#ffffff62 1px,transparent 1px) center bottom 8px / 100% 1px no-repeat}
+html[data-look=seal] .signature {
+  top:calc(50% + 21px);height:114px;width:114px;aspect-ratio:1/1;overflow:hidden;border-radius:50%;
+  background:var(--lotus-ink);box-shadow:0 0 0 1px #ffebbd,0 0 0 5px #102945,0 0 0 6px #cdab72,0 8px 19px #0b24422e;
+}
+html[data-look=seal] .signature img {width:auto;max-width:none;position:absolute;left:50%;transform:translateX(-50%);clip-path:inset(2.2% 6%);mask-image:linear-gradient(transparent 2%,black 6% 92%,transparent 97%)}
+html[data-look=seal] .studio-mast nav {gap:clamp(186px,19vw,335px);font-size:12px;letter-spacing:.12em;text-transform:uppercase}
+html[data-look=seal] .nav-wing {gap:clamp(20px,3.5vw,72px)}
+html[data-look=seal] .overture .spread {padding-top:max(67px,7svh)}
+html[data-look=seal] .exhibition {--header:133px}
+html[data-look=seal] .exhibition #content:not(:has(.overture)) {padding-top:46px}
+@media(max-width:960px) and (min-width:801px){
+  .studio-mast .nav-wing,.studio-mast .nav-wing+.nav-wing {gap:22px}
+  html[data-look=seal] .studio-mast nav {font-size:11px;letter-spacing:.055em}
+}
+@media(max-width:800px){
+  :root {--band:103px}
+  .studio-mast .mast-inner {display:flex;justify-content:space-between;width:100%;padding-inline:4%}
+  .studio-mast .menu-toggle {display:grid;place-items:center;width:44px;height:44px}
+  .studio-mast .quick-ask {display:flex;font-size:13px;gap:2px}
+  .studio-mast .menu-toggle,.studio-mast .quick-ask {transform:translateY(-8px)}
+  .studio-mast nav {display:none}
+  html[data-look] .studio-mast nav.is-open,.studio-mast nav.is-open {
+    position:absolute;inset:100% 0 auto;transform:none;display:block;background:var(--paper);color:var(--ink);
+    padding:17px 7% 27px;box-shadow:0 18px 24px #10294519;border-bottom:1px solid #c1a46d;text-transform:none;letter-spacing:normal;
+  }
+  .studio-mast .nav-wing {display:block}
+  html[data-look] .studio-mast .nav-wing a,.studio-mast .nav-wing a {display:flex;justify-content:flex-start;width:100%;min-height:51px;font:500 19px var(--serif);text-shadow:none;border-bottom:1px solid var(--line)}
+  .studio-mast .nav-wing a::after {display:none}
+  .studio-mast .nav-wing a[aria-current] {color:#805321}
+  html[data-look=seal] {--band:72px}
+  html[data-look=seal] .signature {height:92px;width:92px;top:calc(50% + 17px)}
+  html[data-look=seal] .studio-mast nav.is-open {padding-top:36px}
+  html[data-look=seal] .overture .spread {padding-top:51px}
+  html[data-look=seal] .exhibition {--header:103px}
+}
+@media(max-height:500px) {
+  :root,html[data-look=seal] {--band:73px}
+  html[data-look] .exhibition {--header:0px}
+  html[data-look=seal] .signature {height:84px;width:84px;top:calc(50% + 12px)}
+  .studio-mast nav.is-open {max-height:calc(100dvh - var(--band));overflow-y:auto}
+}
+/* Welcome. Without the early opt-in the gallery is visible immediately. */
+.arrival,.arrival-skip {display:none}
+@media(prefers-reduced-motion:no-preference) {
+  html[data-arriving] {overflow:hidden}
+  html[data-arriving] .arrival {position:fixed;inset:0;z-index:75;display:grid;place-items:center;isolation:isolate;touch-action:pan-y}
+  html[data-arriving] .arrival-skip {display:flex;position:fixed;bottom:max(16px,env(safe-area-inset-bottom));right:clamp(12px,2vw,42px);color:#4d5559;z-index:76;padding:12px;gap:8px;align-items:center;font-size:13px}
+}
+.arrival-paper {
+  position:absolute;inset:0;background:
+    radial-gradient(ellipse at 50% 42%,#fffef9 8%,#faf7ef 55%,#f0eade 100%);
+}
+.arrival-paper::after {content:"";position:absolute;inset:clamp(12px,1.6vw,27px);border:1px solid #b393561f}
+.arrival-seal {position:relative;width:min(470px,94vw,62svh);aspect-ratio:1086/864;transform-origin:center;isolation:isolate}
+.arrival-seal .bloom {width:100%;height:auto;overflow:visible;position:relative;z-index:1}
+.arrival:not(.in-motion) .arrival-seal {visibility:hidden}
+.arrival-seal [data-petal] {transform-box:view-box;transform-origin:544px 397px}
+.halo {
+  position:absolute;top:36%;left:50%;width:64%;aspect-ratio:1;translate:-50% -50%;border:1px solid #b7904c66;
+  border-radius:50%;mask-image:linear-gradient(black 0 71%,transparent 90%);
+}
+.halo::before,.halo::after {content:"";position:absolute;inset:3%;border:1px solid #bc995538;border-radius:50%}
+.halo::after {inset:-6%;border-style:dotted;border-color:#bc995548}
+.halo i {position:absolute;left:50%;top:0;translate:-50% -50%;width:6px;height:6px;transform:rotate(45deg);background:#b89554}
+.halo i:nth-child(2) {left:0;top:50%}
+.halo i:nth-child(3) {left:100%;top:50%}
+.halo i:nth-child(4) {top:100%}
+.orbit {position:absolute;top:103%;left:50%;translate:-50% 0;width:31px;aspect-ratio:1;border:1px solid #bca57966;border-radius:50%}
+.orbit i {position:absolute;inset:-1px;border:2px solid transparent;border-top-color:#208881;border-right-color:#947135;border-radius:50%;transform:rotate(-110deg)}
+.orbit i::before {content:"";position:absolute;width:5px;height:5px;border-radius:50%;background:#b58a43;bottom:1.5px;right:1.5px}

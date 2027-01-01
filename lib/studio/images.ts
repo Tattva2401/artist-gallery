@@ -18,7 +18,12 @@ export function storage() {
   }).storage.from("studio-artworks");
 }
 
+export function isBatchKey(key: string) {
+  return /^january-2027\/B[0-9]{2}$/.test(key);
+}
+
 export function isManagedKey(key: string) {
+  if (isBatchKey(key)) return true;
   return /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(key);
 }
 

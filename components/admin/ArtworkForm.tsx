@@ -10,6 +10,7 @@ import { hasKey, visibilityLabels, saleLabels, uploadLimitLabel, uploadSizeError
 import { PaintingImage } from "@/components/ArtworkImage";
 import { useUnsavedWork } from "./useUnsavedWork";
 import { useInterruptedWork } from "./InterruptedWork";
+import OfferEditor from "./OfferEditor";
 import SaveRecovery from "./SaveRecovery";
 import { useHydrated } from "@/components/useHydrated";
 
@@ -160,6 +161,7 @@ export default function ArtworkForm({ art, categories, query }: { categories: st
         <label>Short visual description<textarea placeholder="Describe what is shown in the painting" rows={2} name="altText" maxLength={300} defaultValue={value("altText") ?? art?.altText ?? ""}/></label>
           </div>
         </details>
+        <OfferEditor initial={art?.offers} restored={value("offers")} sale={sale} dirty={()=>setDirty(true)}/>
         <fieldset className="visibility-choices">
           <legend>Who can see this painting?</legend>
           <label className="visibility-choice"><input name="publication" type="radio" value="DRAFT" checked={visibility === "DRAFT"} onChange={() => setVisibility("DRAFT")}/>

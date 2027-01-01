@@ -4,6 +4,7 @@ import { Prisma } from "@prisma/client";
 import prisma from "@/lib/db";
 import { currentAdmin, readAdmin, verifyAdmin } from "@/lib/auth";
 import { artworkInput, ValidationError, hasKey, visibilityLabels } from "@/lib/studio/rules";
+import { parseOffers } from "@/lib/studio/offers";
 import { prepareImage, uploadImage, isManagedKey, legacySource } from "@/lib/studio/images";
 import { categoryNames } from "@/app/actions/gallery";
 import manifest from "@/lib/studio/intake.json";
@@ -49,7 +50,7 @@ export async function saveArtwork(form: FormData, batch = false): Promise<SaveRe
       form.set("category", row?.category || "");
       form.set("altText", row?.altText || "");
     }
-    const fields = artworkInput(form);
+    const fields = { ...artworkInput(form), ...(!batch && form.has("offers") ? { offers: parseOffers(form.get("offers")) } : {}) };
     if (fields.category) {
       const name = fields.category.replace(/\s+/g, " ");
       const existing = (await categoryNames()).find(value => value.trim().replace(/\s+/g, " ").toLowerCase() === name.toLowerCase());

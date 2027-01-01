@@ -1,5 +1,6 @@
 import { galleryPageSize as size } from "@/lib/studio/navigation";
 import { openingSelection } from "@/lib/studio/selection";
+import { publicOffers } from "@/lib/studio/offers";
 import { cache } from "react";
 import type { Prisma } from "@prisma/client";
 import prisma from "@/lib/db";
@@ -29,11 +30,11 @@ export const publicFilter = cache(async (): Promise<Prisma.ArtworkWhereInput> =>
 export const findPublished = cache(async (id: string) => {
   if (!id || id.length > 127 || id.includes("\0")) return null;
   const row = await prisma.artwork.findFirst({
-    where: { publication: "PUBLISHED", id }, select: { ...card, dimensions: true, description: true, imageUrl: true },
+    where: { publication: "PUBLISHED", id }, select: { ...card, offers: true, dimensions: true, description: true, imageUrl: true },
   });
   if (!row) return null;
-  const { imageUrl, ...painting } = row;
-  return supportedSource(imageUrl) ? painting : null;
+  const { imageUrl, offers, ...painting } = row;
+  return supportedSource(imageUrl) ? { ...painting, offers: publicOffers(offers, row.saleStatus) } : null;
 });
 
 export async function categoryNames(where: Prisma.ArtworkWhereInput = {}) {

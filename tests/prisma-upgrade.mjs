@@ -18,7 +18,7 @@ async function proof(db) {
   finally { await db.exec("ROLLBACK"); }
 }
 
-test("Prisma CLI · apply the one pending migration, compare to the model and repeat safely", async t => {
+test("Prisma CLI · apply pending migrations, compare to the model and repeat safely", async t => {
   const dir = await mkdtemp(join(tmpdir(),"studio-prisma-"));
   t.after(() => rm(dir,{recursive:true,force:true}));
   const db = await PGlite.create();
@@ -75,9 +75,9 @@ test("Prisma CLI · apply the one pending migration, compare to the model and re
   }
   assert.equal(after.Artwork.records,1);
   assert.deepEqual(await work(),{...old,publication:"DRAFT",saleStatus:"DISPLAY",altText:null,
-    medium:null,year:null,imageHash:null,imageWidth:null,imageHeight:null});
+    medium:null,year:null,imageHash:null,imageWidth:null,imageHeight:null,offers:[]});
   assert.deepEqual(await history(),originalEntry);
-  assert.equal(after._prisma_migrations.records,2);
+  assert.equal(after._prisma_migrations.records,3);
 
   await db.exec(`INSERT INTO "Commission"(id,name,email,details,"updatedAt")
     VALUES ('later','Visitor','c@test.invalid','After upgrade',now())`);

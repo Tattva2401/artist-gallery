@@ -18,7 +18,7 @@ export async function studioHarness(restored) {
   const load = createJiti(import.meta.url, {
     jsx: true, fsCache: false, tryNative: false,
     // The Node renderer does not process the admin layout’s CSS import.
-    alias: { "./studio.css": stub, "@/lib/supabase": stub, "@": resolve("."), "next/cache": stub, "next/navigation": stub },
+    alias: { "./welcome.css": stub, "./studio.css": stub, "@/lib/supabase": stub, "@": resolve("."), "next/cache": stub, "next/navigation": stub },
   });
   globalThis.fetch = async (url, options) => {
     const req = new Request(url, options);

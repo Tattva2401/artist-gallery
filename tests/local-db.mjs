@@ -41,6 +41,7 @@ export async function openTestDatabase() {
   await db.exec(`INSERT INTO "Artwork" (id,title,description,"imageUrl","updatedAt")
     VALUES ('prior','Existing work','Retain this text','https://images.unsplash.com/example',now())`);
   await db.exec(migration);
+  await db.exec(await readFile("prisma/migrations/20270102000100_artwork_offers/migration.sql","utf8"));
   return attachTestDatabase(db);
 }
 

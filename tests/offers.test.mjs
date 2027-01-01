@@ -1,0 +1,37 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { studioHarness } from "./harness.mjs";
+
+test("January · published batch photos, price privacy, editor and status changes",async t=>{
+  const app=await studioHarness();
+  t.after(()=>app.close());
+  const {load,files,user,state:{prisma}}=app;
+  const {saveArtwork}=load("@/app/admin/(dashboard)/artworks/actions");
+  const {findPublished,gallery}=load("@/app/actions/gallery");
+  const {GET}=load("@/app/media/[id]/route");
+  const {parseOffers,publicOffers,offerPrice}=load("@/lib/studio/offers");
+  const a={type:"Original",width:"30",height:"40",unit:"in",priceINR:"8900",hidden:false};
+  const b={...a,type:"Print",priceINR:"12500"};
+  assert.deepEqual(publicOffers([a,{...a,priceINR:"17000"}],"AVAILABLE"),[]);
+  assert.deepEqual(publicOffers([{...b,hidden:true},{...a,type:"Unspecified"}],"DISPLAY"),[]);
+  assert.throws(()=>parseOffers(JSON.stringify([{...a,priceINR:"-10"}])));
+  assert.throws(()=>parseOffers(JSON.stringify([{...a,width:""}])));
+  assert.equal(offerPrice(b),"₹12,500");
+  const row=await prisma.artwork.create({data:{title:"Fixture",imageUrl:"january-2027/B02",description:"",publication:"PUBLISHED",saleStatus:"SOLD",offers:[a,b]}});
+  files.set(row.imageUrl+"-thumb.webp",Buffer.from("thumbnail"));
+  files.set(row.imageUrl+"-view.webp",Buffer.from("view"));
+  const media=q=>GET(new Request("https://example.test/media/"+row.id+q),{params:Promise.resolve({id:row.id})});
+  assert.equal(await (await media("?thumb=1")).text(),"thumbnail");
+  assert.equal(await (await media("")).text(),"view");
+  assert.deepEqual((await findPublished(row.id)).offers,[b]);
+  assert.equal((await gallery("","",1)).works[0].offers,undefined);
+  const form=new FormData();
+  for(const [k,v] of Object.entries({id:row.id,version:row.updatedAt.toISOString(),title:"Renamed",publication:"PUBLISHED",saleStatus:"AVAILABLE",offers:JSON.stringify([a,b])})) form.set(k,v);
+  assert.ok((await saveArtwork(form)).error);
+  globalThis.studioTestUser=user;
+  assert.equal((await saveArtwork(form)).id,row.id);
+  assert.deepEqual((await findPublished(row.id)).offers,[a,b]);
+  globalThis.studioTestUser=null;
+  await prisma.artwork.update({where:{id:row.id},data:{publication:"ARCHIVED"}});
+  assert.equal((await media("")).status,404);
+});

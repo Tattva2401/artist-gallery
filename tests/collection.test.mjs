@@ -25,8 +25,8 @@ async function snapshot(name, html, images) {
     assert.ok(bytes, "Missing proof image " + id);
     return attr + '="data:image/webp;base64,' + bytes.toString("base64") + '"';
   })
-    .replaceAll("/studio-emblem.webp","data:image/webp;base64," + (await readFile("public/studio-emblem.webp")).toString("base64"));
-  const doc = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${css}</style><body class="${classes}">${body}</body></html>`;
+    .replaceAll("/january-logo.jpeg","data:image/jpeg;base64," + (await readFile("public/january-logo.jpeg")).toString("base64"));
+  const doc = `<!doctype html><html lang="en" data-look="seal"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${css}</style><body class="${classes}">${body}</body></html>`;
   await writeFile(join(dir, name+".html"), doc);
 }
 
@@ -119,7 +119,7 @@ test("the complete intake can be reviewed, published, filtered, paged and render
     assert.equal(markup.match(/Sold out/g)?.length,data.works.length);
     assert.equal(markup.includes("Explore the collection"),pageNumber === 1);
     assert.match(markup, /<div id="top" class="exhibition /);
-    assert.match(markup, /<a class="brand" href="\/#top"/);
+    assert.match(markup, /<a class="signature" aria-label="Tattva Art Studio" href="\/#top"/);
     const priority = [...markup.matchAll(/<img\b[^>]*fetchpriority="high"[^>]*>/gi)];
     assert.equal(priority.length,1);
     assert.ok(priority[0][0].includes("/media/" + data.works[0].id + "?"));

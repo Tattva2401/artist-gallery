@@ -22,17 +22,18 @@ test("Schema · upgrading the frozen earlier model matches the current Prisma mo
   const model = execFileSync("node_modules/.bin/prisma",
     ["migrate","diff","--from-empty","--to-schema","prisma/schema.prisma","--script"],
     {encoding:"utf8",env:{...process.env,DATABASE_URL:unused,DIRECT_URL:unused}});
-  const target = await fixture(t,model+two);
+  const offers = "20270102000100_artwork_offers";
+  const target = await fixture(t,model+two+await entry(offers));
   const expected = await inspectLayout(target);
   assert.equal(expected.layout,"CURRENT_MODEL");
 
   const copy = await fixture(t,previous+one);
   assert.equal((await inspectLayout(copy)).layout,"PRE_CATALOGUE");
-  await copy.exec(catalogue);
+  await copy.exec(catalogue+await entry(december)+await migration(offers));
   const unrecorded = await inspectLayout(copy);
   assert.equal(unrecorded.fingerprint,expected.fingerprint);
   assert.equal(unrecorded.layout,"STOP");
-  await copy.exec(await entry(december));
+  await copy.exec(await entry(offers));
   assert.deepEqual(await inspectLayout(copy),expected);
   await copy.exec('DROP INDEX "Artwork_imageHash_key"');
   assert.equal((await inspectLayout(copy)).layout,"STOP");
